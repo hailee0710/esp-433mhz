@@ -1,0 +1,55 @@
+name: Community S3
+on:
+  push:
+    branches: [community/1.0]
+    paths: ['device/**', '.github/workflows/community.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test and build for N16R8
+        working-directory: device
+        shell: bash
+        run: |
+          set -eo pipefail
+          . "$IDF_PATH/export.sh"
+          gcc -fsanitize=undefined tests/test.c -o /tmp/check
+          /tmp/check
+          idf.py set-target esp32s3
+          idf.py build
+          mkdir -p ../out
+          cd build
+          python -m esptool --chip esp32s3 merge_bin -o ../../out/community-usb.bin @flash_args
+          cp vp_fan_community.bin ../../out/community-ota.bin
+          cd ../../out
+          test "$(stat -c%s community-usb.bin)" -gt 65536
+          tail -c +65537 community-usb.bin | cmp - community-ota.bin
+          sha256sum *.bin > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: community-s3
+          path: out/
+  archive:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: community-s3
+          path: web/firmware
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/firmware
+          git commit -m "Archive community firmware from ${GITHUB_SHA}"
+          git push origin HEAD:refs/heads/community/1.0

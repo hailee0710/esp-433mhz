@@ -1,0 +1,45 @@
+<!doctype html><html lang="vi"><meta charset="UTF-8"><title>Quạt Việt Phương</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{background:#eef5f2;color:#163934;font:16px/1.5 system-ui;max-width:680px;margin:auto;padding:18px}section,details{background:white;margin:14px 0;padding:18px;border-radius:18px}button,input,a{font:inherit;padding:10px;border:0;border-radius:10px}button,a{cursor:pointer;color:white;background:#096959;margin:3px 0;text-decoration:none;display:inline-block}input{width:100%;background:#edf4f3;margin:5px 0}button:disabled{opacity:.4;cursor:default}.row{display:grid;grid-template-columns:1fr 68px 80px;align-items:center;gap:6px;border-top:1px solid #eee;padding:5px 0}#hint{position:sticky;top:4px;background:#173f3c;color:white;padding:12px;border-radius:14px}#hint button{background:#ffdb86;color:#24382f}h1,h2{margin:0}summary{font-weight:bold;cursor:pointer}#result{color:#ffdf89}small{display:block}
+</style>
+<small>VIỆT PHƯƠNG · COMMUNITY</small><h1>Quạt thông minh</h1>
+<p id="info">Đang kiểm tra ESP…</p>
+<details><summary>Kết nối Wi-Fi 2,4 GHz</summary><input id="ssid" placeholder="Tên Wi-Fi"><input id="pass" type="password" placeholder="Mật khẩu"><button onclick="send('wifi\n'+el('ssid').value+'\n'+el('pass').value)">Kết nối</button><p>Ghi lại IP mới để thêm vào Home Assistant.</p></details>
+<div id="hint"><div id="note"></div><div id="result" role="status"></div><button hidden id="save" onclick="send('save')">Lưu nút</button> <button hidden id="cancel" onclick="send('cancel')">Hủy</button></div>
+<p>Chọn Học, bấm nút tương ứng trên remote rồi xác nhận. Mỗi quạt dùng một remote riêng. Chờ 5 giây giữa hai lần gửi.</p>
+<div id="fans"></div>
+<details><summary>Sao lưu và khôi phục</summary><p>Chỉ lưu tên và mã điều khiển của cả hai quạt. Giữ tệp này riêng tư.</p><a href="/backup" download>Tải bản sao</a><input id="file" type="file" accept=".vpf"><button onclick="upload('file','restore')">Khôi phục hai quạt</button></details>
+<details><summary>Đổi mật khẩu ESP</summary><p>Mật khẩu mới dùng chung cho Wi-Fi VP-Fan-Setup và web admin. Kết nối lại và cập nhật mật khẩu trên HA sau khi đổi.</p><input id="pw" type="password" placeholder="16 chữ hoặc số"><button onclick="if(confirm('Đổi mật khẩu?'))send('password:'+el('pw').value)">Đổi mật khẩu</button></details>
+<details><summary>Cập nhật Community qua OTA</summary><p>Chọn community-ota.bin. Giữ nguồn trong khi nạp, tải lại trang khi ESP khởi động xong.</p><input id="ota" type="file" accept=".bin"><button onclick="upload('ota','ota')">Cập nhật</button></details>
+<script>
+const el=id=>document.getElementById(id), labels=['Tắt quạt','Số 1','Số 2','Số 3','Số 4','Số 5','Số 6','Tắt tất cả','Đảo đèn'];
+let busy=false,state;
+for(let f=0;f<2;f++){
+ el('fans').insertAdjacentHTML('beforeend',`<section><h2 id="title${f}"></h2><small id="speed${f}"></small><button onclick="renameFan(${f})">Đặt tên</button> <button style="background:#964333" onclick="if(confirm('Xóa toàn bộ nút của quạt này?'))send('clear_${f}')">Xóa nút đã học</button>${labels.map((label,k)=>{let i=f*9+k;return `<div class="row"><span>${label}</span><button id="l${i}" onclick="send('learn_${i}')">Học</button><button disabled id="t${i}" onclick="send('tx_${i}')">Gửi</button></div>`}).join('')}</section>`)
+}
+function renameFan(f){const s=prompt('Tên quạt',state.names[f]);if(s)send('name'+f+':'+s)}
+function upload(id,path){const file=el(id).files[0];if(file&&confirm('Ghi dữ liệu từ '+file.name+'?'))send(file,path)}
+async function send(body,path='action'){
+ if(busy)return;busy=true;el('result').textContent='Đang xử lý…';
+ try{let r=await fetch('/'+path,{method:'POST',headers:{'X-Fan':'1'},body});let s=await r.text();el('result').textContent=!r.ok?s:path==='ota'?'Đã nạp, chờ khởi động lại':String(body).startsWith('tx_')?'Đã phát RF · chưa xác nhận':'Đã nhận yêu cầu'}
+ catch{el('result').textContent='Kiểm tra kết nối rồi tải lại trang.'}
+ finally{busy=false;refresh()}
+}
+async function refresh(){
+ if(busy)return;
+ try{let r=await fetch('/state');if(!r.ok)throw Error();const s=await r.json();state=s;
+ el('info').textContent=s.version+' · '+(s.listening?'RF sẵn sàng':'Kiểm tra CC1101')+' · IP '+s.ip;
+ const i=Math.max(s.pending,s.learning);
+ el('note').textContent=(i>=0?s.names[Math.floor(i/9)]+' · '+labels[i%9]+' — ':'')+s.notice;
+ el('save').hidden=s.pending<0;el('cancel').hidden=i<0;
+ for(let f=0;f<2;f++){
+ el('title'+f).textContent=s.names[f];
+ let v=s['fan'+(f+1)+'_speed'],q=s['fan'+(f+1)+'_requested_speed'];
+ el('speed'+f).textContent=v>=0?'Remote · '+labels[v]:q>=0?'Đã gửi · '+labels[q]:'Chưa có trạng thái';
+ }
+ for(let j=0;j<18;j++){const has=!!(s.mask&(1<<j));el('l'+j).textContent=has?'Học lại':'Học';el('l'+j).disabled=i>=0||!s.listening;el('t'+j).disabled=!has||i>=0||!s.listening}
+ }catch{el('info').textContent='Mất kết nối ESP';document.querySelectorAll('.row button').forEach(b=>b.disabled=true)}
+}
+refresh();setInterval(refresh,1400)
+</script></html>

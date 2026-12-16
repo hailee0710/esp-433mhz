@@ -1,0 +1,227 @@
+#include "esp_ota_ops.h"
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/semphr.h"
+#include "esp_timer.h"
+#include "esp_system.h"
+#include "esp_random.h"
+#include "esp_log.h"
+#include "esp_wifi.h"
+#include "esp_http_server.h"
+#include "esp_heap_caps.h"
+#include "nvs_flash.h"
+#include "driver/gpio.h"
+#include "driver/uart.h"
+#include "mbedtls/base64.h"
+#include "board.h"
+#include "radio.h"
+#include "capture.h"
+#include "tx_test.h"
+#include "ota_web.h"
+#include "nvs.h"
+extern const char ui[] asm("_binary_index_html_start");
+static char auth[64]="Basic ",key[17];
+static int tries;
+static volatile bool linked,configured;
+static esp_netif_t *sta;
+static void network(void *p,esp_event_base_t base,int32_t id,void *data){
+    if(base==IP_EVENT){linked=true;tries=0;}
+    else linked=false;
+}
+static void provision(void){
+    ESP_ERROR_CHECK(nvs_flash_init());
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    esp_netif_create_default_wifi_ap();sta=esp_netif_create_default_wifi_sta();
+    wifi_init_config_t init=WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&init));
+    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT,WIFI_EVENT_STA_DISCONNECTED,network,NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT,IP_EVENT_STA_GOT_IP,network,NULL));
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
+    wifi_config_t ap={0},saved={0};
+    esp_wifi_get_config(WIFI_IF_AP,&ap);
+    if(strcmp((char*)ap.ap.ssid,"VP-Fan-Setup")||strlen((char*)ap.ap.password)!=16){
+        memset(&ap,0,sizeof ap);
+        strcpy((char*)ap.ap.ssid,"VP-Fan-Setup");
+        snprintf((char*)ap.ap.password,17,"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
+        ap.ap.max_connection=3;ap.ap.authmode=WIFI_AUTH_WPA2_PSK;ap.ap.channel=1;
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP,&ap));
+    }
+    memcpy(key,ap.ap.password,16);
+    char plain[32];size_t len;
+    sprintf(plain,"admin:%s",key);
+    ESP_ERROR_CHECK(mbedtls_base64_encode((unsigned char*)auth+6,58,&len,(unsigned char*)plain,strlen(plain)));
+    esp_wifi_get_config(WIFI_IF_STA,&saved);configured=saved.sta.ssid[0]!=0;
+    ESP_ERROR_CHECK(esp_wifi_start());
+}
+static nvs_handle_t store;
+static bool save_profiles(const Profiles *next){
+    if(!valid_profiles(next)||nvs_set_blob(store,"profiles",next,sizeof *next)!=ESP_OK ||
+       nvs_commit(store)!=ESP_OK)return false;
+    profiles=*next;
+    cancel_learning();notice="Đã lưu trên ESP.";
+    return true;
+}
+static const char *action(char *body){
+    Profiles next=profiles;
+    if(!strcmp(body,"cancel")){
+        cancel_learning();notice="Đã hủy.";return "OK";
+    }
+    if(!strcmp(body,"save")){
+        if(pending_slot<0)return "Chưa có nút chờ lưu.";
+        next.codes[pending_slot]=pending_code;
+        int f=pending_slot/9;
+        if(!save_profiles(&next))return "Không lưu được.";
+        fan_states[f]=(FanState)EMPTY_STATE;
+        return "OK";
+    }
+    if(!strncmp(body,"wifi\n",5)){
+        char *pass=strchr(body+5,'\n');
+        if(!pass||pass==body+5||pass-body-5>32||strlen(pass+1)>63||strlen(pass+1)<8)return "Kiểm tra Wi-Fi.";
+        wifi_config_t c={0};memcpy(c.sta.ssid,body+5,pass-body-5);strcpy((char*)c.sta.password,pass+1);
+        configured=false;esp_wifi_disconnect();linked=false;
+        configured=esp_wifi_set_config(WIFI_IF_STA,&c)==ESP_OK;
+        return configured?"OK":"Lỗi lưu Wi-Fi.";
+    }
+    if(!strncmp(body,"password:",9)){
+        const char *s=body+9;
+        if(strlen(s)!=16||strspn(s,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")!=16)
+            return "Dùng 16 chữ hoặc số.";
+        wifi_config_t ap={0};
+        if(esp_wifi_get_config(WIFI_IF_AP,&ap)!=ESP_OK)return "Lỗi đọc AP.";
+        strcpy((char*)ap.ap.password,s);
+        if(esp_wifi_set_config(WIFI_IF_AP,&ap)!=ESP_OK)return "Lỗi lưu AP.";
+        memcpy(key,s,16);
+        char plain[32];size_t len;
+        sprintf(plain,"admin:%s",key);
+        mbedtls_base64_encode((unsigned char*)auth+6,58,&len,(unsigned char*)plain,strlen(plain));
+        return "OK";
+    }
+    if(!strncmp(body,"name",4)&&(body[4]=='0'||body[4]=='1')&&body[5]==':'&&strlen(body+6)<=48){
+        char *name=next.names[body[4]-'0'];
+        memset(name,0,49);strcpy(name,body+6);
+        return save_profiles(&next)?"OK":"Tên không hợp lệ.";
+    }
+    char *sep=strchr(body,'_');
+    if(!sep||!sep[1]||strlen(sep+1)>2||strspn(sep+1,"0123456789")!=strlen(sep+1))return "Sai lệnh.";
+    int n=atoi(sep+1);if(n>=18)return "Sai nút.";
+    if(!strncmp(body,"tx_",3))return send_fan_command(n);
+    if(!strncmp(body,"learn_",6)){
+        if(!ready||!active||ioerr)return "Chưa thu được RF. Kiểm tra CC1101.";
+        begin_learning(n,esp_timer_get_time());return "OK";
+    }
+    if(!strncmp(body,"clear_",6)&&n<2){
+        memset(next.codes+n*9,0,9*sizeof(uint32_t));
+        if(!save_profiles(&next))return "Lỗi lưu.";
+        fan_states[n]=(FanState)EMPTY_STATE;return "OK";
+    }
+    return "Lệnh không hợp lệ.";
+}
+static esp_err_t handle(httpd_req_t *r){
+    char h[96],body[256]={0},out[1024];
+    httpd_resp_set_hdr(r,"Cache-Control","no-store");
+    httpd_resp_set_hdr(r,"X-Frame-Options","DENY");
+    if(httpd_req_get_hdr_value_str(r,"Authorization",h,sizeof h)!=ESP_OK||strcmp(h,auth)){
+        httpd_resp_set_status(r,"401 Unauthorized");
+        httpd_resp_set_hdr(r,"WWW-Authenticate","Basic realm=\"VP Community\"");
+        return httpd_resp_sendstr(r,"admin");
+    }
+    if(!strcmp(r->uri,"/"))return httpd_resp_sendstr(r,ui);
+    if(!strcmp(r->uri,"/ota"))return receive_ota(r);
+    if(r->method==HTTP_POST){
+        if(!httpd_req_get_hdr_value_len(r,"X-Fan")||!r->content_len||r->content_len>=sizeof body)return ESP_FAIL;
+        for(size_t i=0;i<r->content_len;){
+            int n=httpd_req_recv(r,body+i,r->content_len-i);
+            if(n<=0)return ESP_FAIL;
+            i+=n;
+        }
+    }
+    xSemaphoreTake(lock,portMAX_DELAY);
+    expire_learning(esp_timer_get_time());
+    if(!strcmp(r->uri,"/backup")&&r->method==HTTP_GET){
+        Profiles copy=profiles;
+        xSemaphoreGive(lock);
+        httpd_resp_set_type(r,"application/octet-stream");
+        httpd_resp_set_hdr(r,"Content-Disposition","attachment; filename=vp-fans.vpf");
+        return httpd_resp_send(r,(char*)&copy,sizeof copy);
+    }
+    if(r->method==HTTP_POST){
+        const char *msg;
+        if(!strcmp(r->uri,"/restore")){
+            Profiles copy;
+            memcpy(&copy,body,sizeof copy);
+            msg=r->content_len==sizeof copy&&save_profiles(&copy)?"OK":"Tệp không hợp lệ.";
+            if(!strcmp(msg,"OK"))for(int f=0;f<2;f++)fan_states[f]=(FanState)EMPTY_STATE;
+        }else msg=action(body);
+        xSemaphoreGive(lock);
+        httpd_resp_set_type(r,"text/plain; charset=utf-8");
+        if(strcmp(msg,"OK"))httpd_resp_set_status(r,"409 Conflict");
+        return httpd_resp_sendstr(r,msg);
+    }
+    esp_netif_ip_info_t ip={0};
+    esp_netif_get_ip_info(sta,&ip);
+    unsigned mask=0;
+    for(int i=0;i<18;i++)if(profiles.codes[i])mask|=1u<<i;
+    FanState a=fan_states[0],b=fan_states[1];
+    snprintf(out,sizeof out,
+        "{\"fan1_speed\":%d,\"fan1_light\":%d,\"fan1_source\":\"%s\",\"fan1_requested_speed\":%d,"
+        "\"fan2_speed\":%d,\"fan2_light\":%d,\"fan2_source\":\"%s\",\"fan2_requested_speed\":%d,"
+        "\"listening\":%s,\"names\":[\"%s\",\"%s\"],\"mask\":%u,\"learning\":%d,\"pending\":%d,"
+        "\"notice\":\"%s\",\"ip\":\"" IPSTR "\",\"version\":\"" VERSION "\"}",
+        a.speed,a.light,a.source,a.requested,b.speed,b.light,b.source,b.requested,
+        active&&ready&&!ioerr?"true":"false",profiles.names[0],profiles.names[1],mask,learning,pending_slot,notice,IP2STR(&ip.ip));
+    xSemaphoreGive(lock);
+    httpd_resp_set_type(r,"application/json");
+    return httpd_resp_sendstr(r,out);
+}
+void app_main(void){
+    ESP_LOGI("fan",VERSION " SCK%d MOSI%d MISO%d CS%d GDO0=%d GDO2=%d TX OFF",SCK,MOSI,MISO,CSN,GDO0,GDO2);
+    provision();
+    ESP_ERROR_CHECK(nvs_flash_init_partition("fan_cfg"));
+    ESP_ERROR_CHECK(nvs_open_from_partition("fan_cfg","community",NVS_READWRITE,&store));
+    Profiles p;size_t len=sizeof p;
+    if(nvs_get_blob(store,"profiles",&p,&len)==ESP_OK&&len==sizeof p&&valid_profiles(&p))profiles=p;
+    lock=xSemaphoreCreateMutex();edges=xQueueCreate(2048,sizeof(Edge));
+    frames=heap_caps_calloc(MAXF,sizeof(Frame),MALLOC_CAP_SPIRAM);
+    capacity=frames?MAXF:12;
+    if(!frames)frames=calloc(12,sizeof(Frame));
+    if(!frames)capacity=0;
+    gpio_set_direction(GDO0,GPIO_MODE_INPUT);gpio_set_direction(GDO2,GPIO_MODE_INPUT);
+    ready=radio_init()&&tune();
+    ESP_LOGI("fan","RX=%d part=%d rev=%d",ready,part,rev);
+    ESP_ERROR_CHECK(gpio_install_isr_service(0));
+    ESP_ERROR_CHECK(gpio_isr_handler_add(GDO2,edge,NULL));
+    gpio_intr_disable(GDO2);gpio_set_intr_type(GDO2,GPIO_INTR_ANYEDGE);
+    if(!edges||!lock)abort();
+    if(xTaskCreate(capture,"capture",4096,NULL,6,NULL)!=pdPASS)capacity=0;
+    listen_background();
+    httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();cfg.max_uri_handlers=9;cfg.stack_size=8192;cfg.lru_purge_enable=true;
+    httpd_handle_t server;ESP_ERROR_CHECK(httpd_start(&server,&cfg));
+    const char *paths[]={"/","/state","/backup","/action","/restore","/ota"};
+    for(int i=0;i<6;i++){
+        httpd_uri_t u={.uri=paths[i],.method=(i>=3)?HTTP_POST:HTTP_GET,.handler=handle};
+        ESP_ERROR_CHECK(httpd_register_uri_handler(server,&u));
+    }
+    ESP_LOGI("fan","UART0: send K for setup key");
+    ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0,256,0,0,NULL,0));
+    int64_t next=0;
+    int64_t next_rssi=0;
+    for(;;){
+        if (esp_timer_get_time() >= next_rssi) {
+            xSemaphoreTake(lock,portMAX_DELAY);
+            if (ready) last_rssi=(int8_t)readreg(0x34)*5-740;
+            xSemaphoreGive(lock);
+            next_rssi=esp_timer_get_time()+250000;
+        }
+        uint8_t ch;
+        if(uart_read_bytes(0,&ch,1,pdMS_TO_TICKS(250))==1&&ch=='K'){
+            uart_write_bytes(0,key,16);uart_write_bytes(0,"\r\n",2);
+        }
+        if(configured&&!linked&&esp_timer_get_time()>next){
+            esp_wifi_connect();tries++;next=esp_timer_get_time()+(10000000LL<<(tries<4?tries:3));
+        }
+    }
+}

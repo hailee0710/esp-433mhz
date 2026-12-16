@@ -1,0 +1,7 @@
+{
+  "config": {
+    "step": {"user": {"title": "Connect the fan gateway", "data": {"host": "ESP32 IP", "password": "Gateway web password"}}},
+    "error": {"cannot_connect": "Could not read ESP state. Check the IP and LAN connection.", "invalid_auth": "Incorrect gateway password."},
+    "abort": {"already_configured": "This gateway is already configured."}
+  }
+}

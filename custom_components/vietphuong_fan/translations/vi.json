@@ -1,0 +1,7 @@
+{
+  "config": {
+    "step": {"user": {"title": "Kết nối gateway quạt", "data": {"host": "IP của ESP32", "password": "Mật khẩu web Quạt thông minh"}}},
+    "error": {"cannot_connect": "Không đọc được trạng thái ESP. Kiểm tra IP và kết nối LAN.", "invalid_auth": "Mật khẩu web không đúng."},
+    "abort": {"already_configured": "Gateway này đã được cài."}
+  }
+}

@@ -1,0 +1,24 @@
+name: Test Community installer
+on:
+  push:
+    branches: [community/1.0]
+    paths: ['web/index.html', 'web/manifest.json', 'test_ui.py', '.github/workflows/check-installer.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd web
+          archive=$(npm pack esp-web-tools@10 --silent --ignore-scripts)
+          echo "$archive"
+          tar -xzf "$archive" package/dist/web
+          mv package/dist/web tools
+          test -s tools/install-button.js
+          cd ..
+          pip install playwright
+          python test_ui.py

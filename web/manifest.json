@@ -1,0 +1,1 @@
+{"name":"Việt Phương • Quạt Community","version":"1.0.0-beta.1","new_install_prompt_erase":false,"builds":[{"chipFamily":"ESP32-S3","parts":[{"path":"firmware/community-usb.bin","offset":0}]}]}

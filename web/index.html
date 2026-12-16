@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Nạp Smart Fan Community cho ESP32-S3 N16R8, học remote quạt 433,92 MHz và kết nối Home Assistant.">
+<title>Quạt thông minh · Việt Phương ESP</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#102d37;font:16px/1.55 system-ui,sans-serif}main,nav,footer{max-width:1080px;margin:auto;padding:20px}nav,footer,.buttons{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}a{color:#086a65;text-underline-offset:4px;font-weight:650}nav a{text-decoration:none}nav b{font-size:19px;letter-spacing:-.5px}header{position:relative;overflow:hidden;padding:clamp(22px,5vw,60px);border-radius:26px;background:#103638;color:#fff}header p{max-width:560px;color:#d0e3df;margin:0}h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.05em;line-height:1.07;margin:20px 0}h2{font-size:22px;line-height:1.3;letter-spacing:-.5px;margin:0 0 16px}small{font-weight:750;letter-spacing:.09em;font-size:12px;color:#91e5c8}svg{position:absolute;width:34%;right:1%;top:50%;transform:translateY(-50%)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}section,details{border:1px solid #dde7e6;border-radius:20px;padding:25px;background:white}p,ol{color:#415c64}ol{padding-left:22px}li+li{margin-top:8px}strong{color:#0c7164}button,.btn{display:inline-block;border:none;border-radius:12px;padding:13px 18px;font:inherit;font-weight:700;background:#096c60;color:white;text-decoration:none;cursor:pointer}button:hover,.btn:hover{background:#0b5149}button:disabled{opacity:.5;cursor:default}label{display:flex;gap:10px;background:#fff5df;padding:12px;border-radius:10px;color:#79491b;margin:17px 0}input{min-width:19px;accent-color:#096c60}code,output{overflow-wrap:anywhere;background:#ebf3f2;padding:4px;border-radius:5px}output{display:block;margin-top:12px;padding:12px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #dceae8}summary{font-weight:700;cursor:pointer}footer{font-size:14px;color:#425d62}#install[hidden]{display:none}
+@media(max-width:870px){svg{width:26%;right:2%}header p{max-width:68%}}@media(max-width:730px){.grid{grid-template-columns:1fr}svg{width:75px;top:47px;right:12px}header p{max-width:none}small{display:block;max-width:68%}main{padding:6px 14px}section,details{padding:19px}nav{font-size:14px}nav b{font-size:16px}}
+</style>
+<script type="module" src="./tools/install-button.js"></script>
+</head><body>
+<nav><b>Việt Phương ESP</b><a href="/">← Trang máy in</a></nav>
+<main>
+<header>
+<small>SMART FAN COMMUNITY &nbsp; / &nbsp; 1.0 BETA 1</small>
+<h1>Quạt thông minh</h1>
+<p>Học nút từ remote của bạn và điều khiển hai quạt qua mạng nội bộ. Dùng trực tiếp trên trình duyệt hoặc kết nối Home Assistant.</p>
+<svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="143" fill="none" stroke="#34605c"/><circle cx="150" cy="150" r="121" fill="none" stroke="#508c81" stroke-dasharray="1 7" stroke-width="6"/><g fill="#93e3c4"><path id="blade" d="M139 133C99 86 114 30 172 49Q243 78 163 136Q150 130 139 133"/><use href="#blade" transform="rotate(120 150 150)"/><use href="#blade" transform="rotate(240 150 150)"/></g><circle cx="150" cy="150" r="14" fill="#ffd072"/></svg>
+</header>
+<div class="grid">
+<section><h2><strong>01</strong> · Kiểm tra phần cứng</h2>
+<p>ESP32-S3 <b>N16R8</b> và CC1101 433 MHz. Ngắt nguồn trước khi đấu dây.</p>
+<table><tr><th>CC1101</th><th>ESP32-S3</th></tr>
+<tr><td>VCC / GND</td><td>3V3 / GND</td></tr>
+<tr><td>SCK / MOSI / MISO</td><td>GPIO 11 / 10 / 9</td></tr>
+<tr><td>CS / GDO0 / GDO2</td><td>GPIO 12 / 13 / 8</td></tr></table>
+<p>Thử nghiệm với remote quạt 433,92 MHz OOK 32 bit tương thích. Cùng tần số chưa đảm bảo học được. Chưa kiểm thử trên quạt thực tế.</p>
+</section>
+<section><h2><strong>02</strong> · Nạp bằng cáp USB</h2>
+<ol><li>Dùng Chrome hoặc Edge trên máy tính. Đóng ứng dụng đang dùng cổng COM.</li><li>Giữ BOOT khi cắm cáp dữ liệu vào cổng COM/UART, rồi thả BOOT.</li><li>Chọn cổng và bấm Install. Hoàn tất thì đóng hộp thoại, nhấn RST.</li></ol>
+<label><input id="agree" type="checkbox">Tôi đã chọn mạch mới. Nạp USB sẽ ghi đè firmware và cấu hình. Không dùng cho mạch Alpha đang chạy.</label>
+<div id="install" hidden><esp-web-install-button manifest="./manifest.json"><button slot="activate">Kết nối và nạp USB</button><span slot="unsupported">Trình duyệt thiếu Web Serial.</span></esp-web-install-button></div>
+<div id="support">Xác nhận mạch mới để mở nút nạp.</div>
+</section>
+<section><h2><strong>03</strong> · Kết nối ESP</h2>
+<p>Sau khi khởi động, chọn lại cổng UART để đọc mật khẩu riêng. Mật khẩu chỉ hiện tại đây trong 60 giây.</p>
+<button id="read">Đọc mật khẩu qua USB</button><output id="status" aria-live="polite">Chưa đọc mật khẩu</output>
+<p>Kết nối Wi-Fi <b>VP-Fan-Setup</b> bằng mật khẩu trên. Mở <a href="http://192.168.4.1/" target="_blank" rel="noopener noreferrer">192.168.4.1</a> và đăng nhập bằng <b>admin</b> cùng mật khẩu đó.</p>
+<p>Chọn Wi-Fi nhà 2,4 GHz. Ghi lại IP mới của ESP, sau đó kết nối lại mạng nhà.</p>
+</section>
+<section><h2><strong>04</strong> · Học remote và thêm vào HA</h2>
+<ol><li>Trên web của ESP, chọn quạt và đặt tên. Chọn <b>Học</b> ở nút số 1, bấm số 1 trên remote trong 15 giây, rồi chọn <b>Lưu nút</b>.</li><li>Thử <b>Gửi</b> và kiểm tra quạt thật. Làm tương tự với từng nút còn lại. Đợi 5 giây giữa hai lệnh.</li><li>Nếu dùng Home Assistant, tải tích hợp qua HACS, khởi động lại HA rồi <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=vietphuong_fan">thêm tích hợp</a> bằng IP và mật khẩu ESP.</li></ol>
+<a class="btn" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=phuongtrangpt&amp;repository=fansmart&amp;category=integration">Thêm kho vào HACS ↗</a>
+</section></div>
+<details><summary>Tải thủ công, cập nhật OTA và sao lưu</summary>
+<p><a href="./firmware/community-usb.bin" download>USB cho mạch trắng · 0x0</a> &nbsp; / &nbsp; <a href="./firmware/community-ota.bin" download>OTA dành riêng cho Community</a> &nbsp; / &nbsp; <a href="./firmware/SHA256SUMS">SHA-256</a></p>
+<p>Trước khi cập nhật, mở phần Sao lưu trên ESP để tải tệp .vpf. Chỉ dùng community-ota.bin trong mục OTA của bản Community. Không nạp cho bản Alpha hoặc máy in. Khi không đọc được mật khẩu, dùng Serial Monitor ở 115200 baud, gửi chữ K viết hoa qua UART.</p>
+<p>Thẻ thủ công trong HA dùng <code>type: custom:vietphuong-fan-card</code>. Nếu có nhiều ESP, thêm dòng <code>host:</code> kèm IP của mạch mới. Chỉ dùng ESP trong mạng nội bộ tin cậy. Lệnh đã phát chưa xác nhận quạt đã chạy.</p></details>
+</main>
+<footer>Việt Phương · Bản thử nghiệm cộng đồng <a href="https://github.com/phuongtrangpt/fansmart/tree/community/1.0">Mã nguồn và hướng dẫn ↗</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+function toggle(){
+ const ok='serial' in navigator && $('agree').checked;
+ $('install').hidden=!ok;
+ $('support').textContent=!navigator.serial?'Cần Chrome hoặc Edge trên máy tính có Web Serial.':ok?'':'Xác nhận mạch mới để mở nút nạp.';
+ $('read').disabled=!navigator.serial;
+}
+$('agree').onchange=toggle;toggle();
+let clearTimer;
+$('read').onclick=async()=>{
+ const out=$('status');clearTimeout(clearTimer);$('read').disabled=true;
+ let port,reader,stop,send;
+ try{
+ port=await navigator.serial.requestPort();
+ await port.open({baudRate:115200});
+ out.textContent='Đang chờ ESP khởi động…';
+ reader=port.readable.getReader();
+ const writer=port.writable.getWriter();
+ const ask=()=>writer.write(new Uint8Array([75])).catch(()=>{});
+ send=setInterval(ask,1300);stop=setTimeout(()=>reader.cancel().catch(()=>{}),15000);
+ const decoder=new TextDecoder();let buf='';
+ try{
+ while(true){
+ const {done,value}=await reader.read();if(done)throw Error();
+ buf=(buf+decoder.decode(value)).slice(-1024);
+ const match=buf.match(/(?:^|[\r\n])([A-Za-z0-9]{16})\r?\n/);
+ if(match){out.textContent=match[1];clearTimer=setTimeout(()=>out.textContent='Đã ẩn mật khẩu.',60000);break}
+ }
+ }finally{clearInterval(send);writer.releaseLock()}
+ }catch(e){out.textContent=e.name==='NotFoundError'?'Chưa chọn cổng.':'Đóng hộp thoại nạp, bấm RST và thử lại qua COM/UART.'}
+ finally{clearTimeout(stop);clearInterval(send);if(reader)reader.releaseLock();if(port)await port.close().catch(()=>{});$('read').disabled=false}
+};
+</script></body></html>

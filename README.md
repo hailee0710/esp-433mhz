@@ -1,4 +1,6 @@
-# Quạt thông minh Việt Phương · 0.2.11
+<img src="custom_components/vietphuong_fan/brand/logo@2x.png" width="128" alt="Quạt thông minh Việt Phương">
+
+# Quạt thông minh Việt Phương · 0.2.12
 
 Tích hợp Home Assistant cho ESP32-S3 chạy Smart Fan Alpha 2.10 đã học remote. Mỗi ESP quản lý hai quạt. Giữ nguyên lệnh RF, cảm biến, mã định danh và chu kỳ đọc hai giây của 0.2.10. Trạng thái đã gửi lệnh chưa đảm bảo quạt thực sự chạy. Nút đèn đảo trạng thái mỗi lần nhấn.
 

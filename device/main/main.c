@@ -184,11 +184,12 @@ void app_main(void){
     ESP_ERROR_CHECK(nvs_open_from_partition("fan_cfg","community",NVS_READWRITE,&store));
     Profiles p;size_t len=sizeof p;
     if(nvs_get_blob(store,"profiles",&p,&len)==ESP_OK&&len==sizeof p&&valid_profiles(&p))profiles=p;
-    lock=xSemaphoreCreateMutex();edges=xQueueCreate(2048,sizeof(Edge));
+    lock=xSemaphoreCreateMutex();edges=xQueueCreate(EDGE_QUEUE_LEN,sizeof(Edge));
     capacity=MAXF;
     frames=heap_caps_calloc(capacity,sizeof(Frame),MALLOC_CAP_SPIRAM);
-    if(!frames){capacity=32;frames=heap_caps_calloc(capacity,sizeof(Frame),MALLOC_CAP_8BIT);}
-    if(!frames){capacity=12;frames=calloc(12,sizeof(Frame));}
+    // No PSRAM: keep a short ring of recent frames; only the last one is used for repeat detection.
+    if(!frames){capacity=12;frames=heap_caps_calloc(capacity,sizeof(Frame),MALLOC_CAP_8BIT);}
+    if(!frames){capacity=12;frames=calloc(capacity,sizeof(Frame));}
     if(!frames)capacity=0;
     gpio_set_direction(GDO0,GPIO_MODE_INPUT);gpio_set_direction(GDO2,GPIO_MODE_INPUT);
     ready=radio_init()&&tune();
@@ -196,8 +197,11 @@ void app_main(void){
     ESP_ERROR_CHECK(gpio_install_isr_service(0));
     ESP_ERROR_CHECK(gpio_isr_handler_add(GDO2,edge,NULL));
     gpio_intr_disable(GDO2);gpio_set_intr_type(GDO2,GPIO_INTR_ANYEDGE);
-    if(!edges||!lock)abort();
-    if(xTaskCreate(capture,"capture",4096,NULL,6,NULL)!=pdPASS)capacity=0;
+    if(!lock)abort();
+    if(!edges||xTaskCreate(capture,"capture",4096,NULL,6,NULL)!=pdPASS){
+        ESP_LOGE("fan","RF capture unavailable (out of memory); web and TX stay usable");
+        capacity=0;
+    }
     listen_background();
     httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();cfg.max_uri_handlers=9;cfg.stack_size=8192;cfg.lru_purge_enable=true;
     httpd_handle_t server;ESP_ERROR_CHECK(httpd_start(&server,&cfg));

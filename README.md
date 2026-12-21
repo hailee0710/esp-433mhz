@@ -1,4 +1,4 @@
-# Quạt thông minh Việt Phương · Community 1.0 beta 1
+# Quạt thông minh Việt Phương · Community 1.0 C3 beta 1
 
 **Dùng trên mạch ESP32-S3 N16R8 mới.** Bản thử nghiệm cho cộng đồng, chưa kiểm thử trên quạt thực tế. [Trang nạp USB](https://esp.vietphuong.io.vn/quat/) · [Hướng dẫn tích hợp Home Assistant](https://github.com/phuongtrangpt/fansmart#readme)
 
@@ -21,4 +21,4 @@ Hỗ trợ tối đa hai địa chỉ remote quạt. Mỗi quạt có 9 nút g�
 
 Thư mục device dùng ESP-IDF 5.5, chạy idf.py set-target esp32s3 rồi idf.py build. GitHub Actions chạy kiểm thử logic, tạo hai tệp nhị phân và ghi vào web/firmware trên nhánh community/1.0. Trang triển khai dùng phiên bản cố định. Không tự cập nhật mạch nào.
 
-Nhánh port/esp32c3 thử chạy trên ESP32-C3 SuperMini (4 MB flash, không PSRAM): idf.py set-target esp32c3 rồi idf.py build. Chân CC1101: SCK 4, MOSI 6, MISO 5, CS 7, GDO0 10, GDO2 3. Chưa build hay thử trên phần cứng.
+Nhánh port/esp32c3 thử chạy trên ESP32-C3 SuperMini (4 MB flash, không PSRAM): idf.py set-target esp32c3 rồi idf.py build. Chân CC1101: SCK 4, MOSI 6, MISO 5, CS 7, GDO0 10, GDO2 3. Đã build bằng ESP-IDF 5.5 trong Docker, chưa thử trên phần cứng.

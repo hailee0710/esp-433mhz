@@ -1,10 +1,16 @@
+#include "sdkconfig.h"
 #include "decode.h"
 #include "fan_state.h"
 #define LIMIT 512
 #define MAXF 256
+#if CONFIG_IDF_TARGET_ESP32C3
+#define EDGE_QUEUE_LEN 512
+#else
+#define EDGE_QUEUE_LEN 2048
+#endif
 typedef struct {int64_t us; int n,len,rssi,repeat,truncated; Decode decoded; int pulse[LIMIT];} Frame;
 static Frame *frames,work;
-static int count,overflow,noise,capacity;
+static int count,head,overflow,noise,capacity;
 static bool active, background;
 static SemaphoreHandle_t lock;
 static QueueHandle_t edges;
@@ -32,13 +38,16 @@ static int similar(Frame *a,Frame *b){
 }
 static void finish(void){
     if(work.n>=6){
-        work.repeat=count&&similar(&work,&frames[count-1])?frames[count-1].repeat+1:1;
+        int prev=count?(head+capacity-1)%capacity:0;
+        work.repeat=count&&similar(&work,&frames[prev])?frames[prev].repeat+1:1;
         work.decoded=decode(work.pulse,work.n,work.truncated);
         if (work.decoded.protocol==RAW32 && khz==433920 && !fsk)
             observe_fan_code(work.decoded.code,true,work.us);
-        if (!background) {
-            frames[count++]=work;
-            if(count==capacity){active=false;gpio_intr_disable(GDO2);}
+        if (!background && capacity) {
+            // Ring buffer: keep receiving after it fills by overwriting the oldest frame.
+            frames[head]=work;
+            head=(head+1)%capacity;
+            if(count<capacity)count++;
         }
     }else if(work.n)noise++;
     work.n=work.len=work.truncated=last=0;
@@ -99,7 +108,8 @@ static void stop(void){
 }
 
 static void listen_background(void) {
-    if (!ready || !capacity || active) return;
+    if (!ready || !capacity || !edges || active) return;
+    count=head=0;
     background=true;
     active=true;
     gpio_intr_enable(GDO2);

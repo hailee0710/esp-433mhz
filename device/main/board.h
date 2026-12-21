@@ -1,2 +1,2 @@
-enum { SCK=11, MOSI=10, MISO=9, CSN=12, GDO0=13, GDO2=8 };
+enum { SCK=4, MOSI=6, MISO=5, CSN=7, GDO0=10, GDO2=3 };
 #define VERSION "1.0.0-community-beta.1"

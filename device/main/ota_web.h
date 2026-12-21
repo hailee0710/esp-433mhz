@@ -26,10 +26,10 @@ static esp_err_t receive_ota(httpd_req_t *request) {
     esp_app_desc_t descriptor;
     memcpy(&header,buffer,sizeof header);
     memcpy(&descriptor,buffer+sizeof header+sizeof(esp_image_segment_header_t),sizeof descriptor);
-    if (header.magic!=ESP_IMAGE_HEADER_MAGIC || header.chip_id!=ESP_CHIP_ID_ESP32S3 ||
+    if (header.magic!=ESP_IMAGE_HEADER_MAGIC || header.chip_id!=ESP_CHIP_ID_ESP32C3 ||
         descriptor.magic_word!=ESP_APP_DESC_MAGIC_WORD ||
         strncmp(descriptor.project_name,esp_app_get_description()->project_name,sizeof descriptor.project_name))
-        return httpd_resp_send_err(request,HTTPD_400_BAD_REQUEST,"Choose a Fan-S3 app-only binary");
+        return httpd_resp_send_err(request,HTTPD_400_BAD_REQUEST,"Choose a Fan-C3 app-only binary");
 
     xSemaphoreTake(lock,portMAX_DELAY);
     if (active && !background) {

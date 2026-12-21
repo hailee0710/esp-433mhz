@@ -185,9 +185,10 @@ void app_main(void){
     Profiles p;size_t len=sizeof p;
     if(nvs_get_blob(store,"profiles",&p,&len)==ESP_OK&&len==sizeof p&&valid_profiles(&p))profiles=p;
     lock=xSemaphoreCreateMutex();edges=xQueueCreate(2048,sizeof(Edge));
-    frames=heap_caps_calloc(MAXF,sizeof(Frame),MALLOC_CAP_SPIRAM);
-    capacity=frames?MAXF:12;
-    if(!frames)frames=calloc(12,sizeof(Frame));
+    capacity=MAXF;
+    frames=heap_caps_calloc(capacity,sizeof(Frame),MALLOC_CAP_SPIRAM);
+    if(!frames){capacity=32;frames=heap_caps_calloc(capacity,sizeof(Frame),MALLOC_CAP_8BIT);}
+    if(!frames){capacity=12;frames=calloc(12,sizeof(Frame));}
     if(!frames)capacity=0;
     gpio_set_direction(GDO0,GPIO_MODE_INPUT);gpio_set_direction(GDO2,GPIO_MODE_INPUT);
     ready=radio_init()&&tune();

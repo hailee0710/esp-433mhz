@@ -1,4 +1,4 @@
-# Quạt thông minh Việt Phương · Community 1.0 C3 beta 1
+# Quạt thông minh Việt Phương · Community 1.0 C3 beta 2
 
 **Dùng trên mạch ESP32-C3 SuperMini (4 MB flash, không PSRAM).** Bản thử nghiệm cho cộng đồng, chưa kiểm thử trên quạt thực tế. [Trang nạp USB](https://esp.vietphuong.io.vn/quat/) · [Hướng dẫn tích hợp Home Assistant](https://github.com/phuongtrangpt/fansmart#readme)
 
@@ -18,6 +18,10 @@ CC1101 dùng nguồn 3V3 và GND chung với mạch. Dùng cáp USB có dữ li�
 | GDO2 | GPIO3 |
 
 Hỗ trợ tối đa hai địa chỉ remote quạt. Mỗi quạt có 9 nút gồm Tắt, tốc độ 1–6, Tắt tất cả và Đảo đèn. Chỉ thử với quạt của bạn. Remote cần có khung OOK 433,92 MHz, 32 bit, địa chỉ 20 bit, nút 4 bit, bộ đếm và XOR 4 bit tương thích (5, 8 hoặc 9). Không hỗ trợ mọi remote cùng tần số. Mỗi lệnh thử cách nhau ít nhất 5 giây. Tín hiệu RF đã phát không chứng minh động cơ đã quay.
+
+## Công tắc đèn 433 MHz
+
+Ngoài quạt, ESP học được tối đa 8 nút dùng mã cố định 24 bit EV1527 hoặc PT2262 (OOK 433,92 MHz) — không riêng công tắc đèn mà còn ổ cắm, remote cố định cùng loại. Chọn Học ở mục Công tắc, bấm nút trên remote hai lần, rồi Lưu. Không hỗ trợ rolling code hoặc remote mã hóa.
 
 ## Cài và kiểm tra
 

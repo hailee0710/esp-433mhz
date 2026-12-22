@@ -65,10 +65,20 @@ static bool save_profiles(const Profiles *next){
     cancel_learning();notice="Đã lưu trên ESP.";
     return true;
 }
+static bool save_switches(const Switches *next){
+    if(!valid_switches(next)||nvs_set_blob(store,"switches",next,sizeof *next)!=ESP_OK ||
+       nvs_commit(store)!=ESP_OK)return false;
+    switches=*next;
+    return true;
+}
+static int number(const char *s,int max){
+    char *end;long n=strtol(s,&end,10);
+    return *s&&!*end&&n>=0&&n<max?(int)n:-1;
+}
 static const char *action(char *body){
     Profiles next=profiles;
     if(!strcmp(body,"cancel")){
-        cancel_learning();notice="Đã hủy.";return "OK";
+        cancel_learning();cancel_switch_learning();notice="Đã hủy.";return "OK";
     }
     if(!strcmp(body,"save")){
         if(pending_slot<0)return "Chưa có nút chờ lưu.";
@@ -77,6 +87,36 @@ static const char *action(char *body){
         if(!save_profiles(&next))return "Không lưu được.";
         fan_states[f]=(FanState)EMPTY_STATE;
         return "OK";
+    }
+    if(!strcmp(body,"savesw")){
+        if(sw_pending<0)return "Chưa có nút chờ lưu.";
+        Switches sw=switches;
+        sw.slots[sw_pending]=(SwitchCode){.code=sw_pending_code,.unit=sw_pending_unit,
+            .protocol=sw_pending_protocol,.bits=sw_pending_bits,.used=1};
+        if(!save_switches(&sw))return "Không lưu được.";
+        cancel_switch_learning();notice="Đã lưu công tắc trên ESP.";
+        return "OK";
+    }
+    if(!strncmp(body,"learnsw_",8)){
+        int n=number(body+8,MAX_SWITCHES);
+        if(n<0)return "Sai nút.";
+        if(!ready||!active||ioerr)return "Chưa thu được RF. Kiểm tra CC1101.";
+        cancel_learning();
+        begin_switch_learning(n,esp_timer_get_time());
+        return "OK";
+    }
+    if(!strncmp(body,"cleansw_",8)){
+        int n=number(body+8,MAX_SWITCHES);
+        if(n<0)return "Sai nút.";
+        Switches sw=switches;
+        memset(&sw.slots[n],0,sizeof sw.slots[n]);
+        if(!save_switches(&sw))return "Lỗi lưu.";
+        if(sw_pending==n||sw_learning==n)cancel_switch_learning();
+        notice="Đã xóa nút công tắc.";return "OK";
+    }
+    if(!strncmp(body,"txsw_",5)){
+        int n=number(body+5,MAX_SWITCHES);
+        return n<0?"Sai nút.":send_switch_command(n);
     }
     if(!strncmp(body,"wifi\n",5)){
         char *pass=strchr(body+5,'\n');
@@ -111,6 +151,7 @@ static const char *action(char *body){
     if(!strncmp(body,"tx_",3))return send_fan_command(n);
     if(!strncmp(body,"learn_",6)){
         if(!ready||!active||ioerr)return "Chưa thu được RF. Kiểm tra CC1101.";
+        cancel_switch_learning();
         begin_learning(n,esp_timer_get_time());return "OK";
     }
     if(!strncmp(body,"clear_",6)&&n<2){
@@ -141,6 +182,7 @@ static esp_err_t handle(httpd_req_t *r){
     }
     xSemaphoreTake(lock,portMAX_DELAY);
     expire_learning(esp_timer_get_time());
+    expire_switch_learning(esp_timer_get_time());
     if(!strcmp(r->uri,"/backup")&&r->method==HTTP_GET){
         Profiles copy=profiles;
         xSemaphoreGive(lock);
@@ -170,9 +212,11 @@ static esp_err_t handle(httpd_req_t *r){
         "{\"fan1_speed\":%d,\"fan1_light\":%d,\"fan1_source\":\"%s\",\"fan1_requested_speed\":%d,"
         "\"fan2_speed\":%d,\"fan2_light\":%d,\"fan2_source\":\"%s\",\"fan2_requested_speed\":%d,"
         "\"listening\":%s,\"names\":[\"%s\",\"%s\"],\"mask\":%u,\"learning\":%d,\"pending\":%d,"
+        "\"sw_mask\":%u,\"sw_count\":%d,\"sw_learning\":%d,\"sw_pending\":%d,"
         "\"notice\":\"%s\",\"ip\":\"" IPSTR "\",\"version\":\"" VERSION "\"}",
         a.speed,a.light,a.source,a.requested,b.speed,b.light,b.source,b.requested,
-        active&&ready&&!ioerr?"true":"false",profiles.names[0],profiles.names[1],mask,learning,pending_slot,notice,IP2STR(&ip.ip));
+        active&&ready&&!ioerr?"true":"false",profiles.names[0],profiles.names[1],mask,learning,pending_slot,
+        switch_mask(),MAX_SWITCHES,sw_learning,sw_pending,notice,IP2STR(&ip.ip));
     xSemaphoreGive(lock);
     httpd_resp_set_type(r,"application/json");
     return httpd_resp_sendstr(r,out);
@@ -184,6 +228,8 @@ void app_main(void){
     ESP_ERROR_CHECK(nvs_open_from_partition("fan_cfg","community",NVS_READWRITE,&store));
     Profiles p;size_t len=sizeof p;
     if(nvs_get_blob(store,"profiles",&p,&len)==ESP_OK&&len==sizeof p&&valid_profiles(&p))profiles=p;
+    Switches sw;size_t swlen=sizeof sw;
+    if(nvs_get_blob(store,"switches",&sw,&swlen)==ESP_OK&&swlen==sizeof sw&&valid_switches(&sw))switches=sw;
     lock=xSemaphoreCreateMutex();edges=xQueueCreate(EDGE_QUEUE_LEN,sizeof(Edge));
     capacity=MAXF;
     frames=heap_caps_calloc(capacity,sizeof(Frame),MALLOC_CAP_SPIRAM);

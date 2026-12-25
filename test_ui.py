@@ -17,9 +17,11 @@ with sync_playwright() as pw:
   p.wait_for_function("!!customElements.get('esp-web-install-button')",timeout=8000)
   assert p.evaluate("document.documentElement.scrollWidth")<=w
   if w==360:p.screenshot(path='mobile.png')
-  p.route("**/state",lambda route:route.fulfill(json=dict(listening=True,learning=-1,pending=-1,mask=1,names=['Phòng khách','Phòng ngủ'],notice='Sẵn sàng',ip='192.168.1.1',version='1.0')))
+  p.route("**/state",lambda route:route.fulfill(json=dict(listening=True,learning=-1,pending=-1,mask=1,names=['Phòng khách','Phòng ngủ'],sw_mask=0,sw_count=8,sw_learning=-1,sw_pending=-1,ir_mask=1,ir_count=32,ir_learning=-1,ir_pending=-1,ir_ready=True,ir_names=['Nguồn TV'],notice='Sẵn sàng',ip='192.168.1.1',version='1.0')))
   p.goto('http://127.0.0.1:8765/device/main/')
   p.wait_for_timeout(350)
   print('device',p.evaluate('document.documentElement.scrollWidth'),err,p.locator('#info').inner_text())
   assert not err and p.locator('#t0').is_enabled() and p.locator('#t1').is_disabled()
+  assert p.locator('#it0').is_enabled() and p.locator('#it1').is_disabled() and p.locator('#in0').inner_text()=='Nguồn TV'
+  assert p.evaluate("document.documentElement.scrollWidth")<=w
   p.close()

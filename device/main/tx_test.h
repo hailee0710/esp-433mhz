@@ -95,7 +95,7 @@ static bool emit_protocol(int protocol,uint32_t code,int unit) {
 static const char *send_fan_command(unsigned action){
     static unsigned sequence[18];
     if(action>=18||!profiles.codes[action])return "Nút chưa học.";
-    if(learning>=0||pending_slot>=0||sw_learning>=0||sw_pending>=0)return "Hãy hoàn tất học trước.";
+    if(learning>=0||pending_slot>=0||sw_learning>=0||sw_pending>=0||ir_learning>=0||ir_pending>=0)return "Hãy hoàn tất học trước.";
     if(!ready||ioerr)return "Kiểm tra CC1101.";
     if(esp_timer_get_time()<next_tx_us)return "Chờ 5 giây giữa hai lần phát.";
     next_tx_us=esp_timer_get_time()+5000000;
@@ -111,7 +111,7 @@ static const char *send_fan_command(unsigned action){
 
 static const char *send_switch_command(unsigned action){
     if(action>=MAX_SWITCHES||!switches.slots[action].used)return "Nút chưa học.";
-    if(learning>=0||pending_slot>=0||sw_learning>=0||sw_pending>=0)return "Hãy hoàn tất học trước.";
+    if(learning>=0||pending_slot>=0||sw_learning>=0||sw_pending>=0||ir_learning>=0||ir_pending>=0)return "Hãy hoàn tất học trước.";
     if(!ready||ioerr)return "Kiểm tra CC1101.";
     if(esp_timer_get_time()<next_tx_us)return "Chờ 5 giây giữa hai lần phát.";
     next_tx_us=esp_timer_get_time()+5000000;

@@ -19,6 +19,9 @@
 #include "board.h"
 #include "radio.h"
 #include "capture.h"
+#include "ir_state.h"
+#include "ir_capture.h"
+#include "ir_tx.h"
 #include "tx_test.h"
 #include "ota_web.h"
 #include "nvs.h"
@@ -71,6 +74,70 @@ static bool save_switches(const Switches *next){
     switches=*next;
     return true;
 }
+static IrFrame ir_tx_frame;
+static bool load_ir_frame(int n,IrFrame *f){
+    if(n<0||n>=IR_SLOTS||!ir_slots.slots[n].used)return false;
+    f->n=ir_slots.slots[n].n;
+    char key[16];snprintf(key,sizeof key,"ir%d",n);
+    size_t len=(size_t)f->n*sizeof(uint32_t);
+    if(nvs_get_blob(store,key,f->us,&len)!=ESP_OK ||
+       len!=(size_t)f->n*sizeof(uint32_t))return false;
+    return valid_ir_frame(f);
+}
+static bool save_ir_meta(const IrSlots *next){
+    if(!valid_ir_slots(next) ||
+       nvs_set_blob(store,"ir_meta",next,sizeof *next)!=ESP_OK ||
+       nvs_commit(store)!=ESP_OK)return false;
+    ir_slots=*next;
+    return true;
+}
+static const char *save_ir_slot(void){
+    if(ir_pending<0)return "Chưa có lệnh IR chờ lưu.";
+    int n=ir_pending;
+    if(!valid_ir_frame(&ir_frame))return "Tín hiệu IR không hợp lệ.";
+    IrSlots next=ir_slots;
+    next.slots[n].used=1;
+    next.slots[n].n=ir_frame.n;
+    char key[16];snprintf(key,sizeof key,"ir%d",n);
+    if(!valid_ir_slots(&next) ||
+       nvs_set_blob(store,key,ir_frame.us,(size_t)ir_frame.n*sizeof(uint32_t))!=ESP_OK ||
+       nvs_set_blob(store,"ir_meta",&next,sizeof next)!=ESP_OK ||
+       nvs_commit(store)!=ESP_OK)return "Không lưu được.";
+    ir_slots=next;
+    cancel_ir_learning();
+    notice="Đã lưu lệnh IR trên ESP.";
+    return "OK";
+}
+static bool clear_ir_slot(int n){
+    IrSlots next=ir_slots;
+    memset(&next.slots[n],0,sizeof next.slots[n]);
+    if(!save_ir_meta(&next))return false;
+    char key[16];snprintf(key,sizeof key,"ir%d",n);
+    if(nvs_erase_key(store,key)==ESP_OK)nvs_commit(store);
+    return true;
+}
+static const char *send_ir_command(int n){
+    if(n<0||n>=IR_SLOTS)return "Sai nút.";
+    if(learning>=0||pending_slot>=0||sw_learning>=0||sw_pending>=0||ir_learning>=0)
+        return "Hãy hoàn tất học trước.";
+    bool pending_here=ir_pending==n;
+    if(ir_pending>=0 && !pending_here)return "Hãy hoàn tất học trước.";
+    IrFrame *frame;
+    if(pending_here){
+        frame=&ir_frame;
+    }else{
+        if(!ir_slots.slots[n].used)return "Lệnh IR chưa học.";
+        if(!load_ir_frame(n,&ir_tx_frame))return "Không đọc được lệnh IR.";
+        frame=&ir_tx_frame;
+    }
+    if(!valid_ir_frame(frame))return "Lệnh IR không hợp lệ.";
+    ir_rx_suspend();
+    bool sent=emit_ir(frame);
+    ir_rx_resume();
+    if(!sent)return "Không phát được tín hiệu IR.";
+    notice=pending_here?"Đã phát thử lệnh IR.":"Đã phát lệnh IR.";
+    return "OK";
+}
 static int number(const char *s,int max){
     char *end;long n=strtol(s,&end,10);
     return *s&&!*end&&n>=0&&n<max?(int)n:-1;
@@ -78,8 +145,9 @@ static int number(const char *s,int max){
 static const char *action(char *body){
     Profiles next=profiles;
     if(!strcmp(body,"cancel")){
-        cancel_learning();cancel_switch_learning();notice="Đã hủy.";return "OK";
+        cancel_learning();cancel_switch_learning();cancel_ir_learning();notice="Đã hủy.";return "OK";
     }
+    if(!strcmp(body,"saveir"))return save_ir_slot();
     if(!strcmp(body,"save")){
         if(pending_slot<0)return "Chưa có nút chờ lưu.";
         next.codes[pending_slot]=pending_code;
@@ -102,8 +170,28 @@ static const char *action(char *body){
         if(n<0)return "Sai nút.";
         if(!ready||!active||ioerr)return "Chưa thu được RF. Kiểm tra CC1101.";
         cancel_learning();
+        cancel_ir_learning();
         begin_switch_learning(n,esp_timer_get_time());
         return "OK";
+    }
+    if(!strncmp(body,"learnir_",8)){
+        int n=number(body+8,IR_SLOTS);
+        if(n<0)return "Sai nút.";
+        if(!ir_ready)return "Không thu được tín hiệu IR.";
+        cancel_learning();cancel_switch_learning();
+        begin_ir_learning(n,esp_timer_get_time());
+        return "OK";
+    }
+    if(!strncmp(body,"clearir_",8)){
+        int n=number(body+8,IR_SLOTS);
+        if(n<0)return "Sai nút.";
+        if(!clear_ir_slot(n))return "Lỗi lưu.";
+        if(ir_pending==n||ir_learning==n)cancel_ir_learning();
+        notice="Đã xóa lệnh IR.";return "OK";
+    }
+    if(!strncmp(body,"txir_",5)){
+        int n=number(body+5,IR_SLOTS);
+        return n<0?"Sai nút.":send_ir_command(n);
     }
     if(!strncmp(body,"cleansw_",8)){
         int n=number(body+8,MAX_SWITCHES);
@@ -145,6 +233,16 @@ static const char *action(char *body){
         memset(name,0,49);strcpy(name,body+6);
         return save_profiles(&next)?"OK":"Tên không hợp lệ.";
     }
+    if(!strncmp(body,"nameir",6)){
+        char *end;
+        long n=strtol(body+6,&end,10);
+        if(end==body+6||*end!=':'||n<0||n>=IR_SLOTS)return "Sai nút.";
+        if(!ir_slots.slots[n].used)return "Lệnh IR chưa học.";
+        IrSlots nextir=ir_slots;
+        if(!set_ir_name(&nextir,(int)n,end+1))return "Tên không hợp lệ.";
+        if(!save_ir_meta(&nextir))return "Lỗi lưu.";
+        notice="Đã đặt tên lệnh IR.";return "OK";
+    }
     char *sep=strchr(body,'_');
     if(!sep||!sep[1]||strlen(sep+1)>2||strspn(sep+1,"0123456789")!=strlen(sep+1))return "Sai lệnh.";
     int n=atoi(sep+1);if(n>=18)return "Sai nút.";
@@ -152,6 +250,7 @@ static const char *action(char *body){
     if(!strncmp(body,"learn_",6)){
         if(!ready||!active||ioerr)return "Chưa thu được RF. Kiểm tra CC1101.";
         cancel_switch_learning();
+        cancel_ir_learning();
         begin_learning(n,esp_timer_get_time());return "OK";
     }
     if(!strncmp(body,"clear_",6)&&n<2){
@@ -162,7 +261,7 @@ static const char *action(char *body){
     return "Lệnh không hợp lệ.";
 }
 static esp_err_t handle(httpd_req_t *r){
-    char h[96],body[256]={0},out[1024];
+    char h[96],body[256]={0},out[2048];
     httpd_resp_set_hdr(r,"Cache-Control","no-store");
     httpd_resp_set_hdr(r,"X-Frame-Options","DENY");
     if(httpd_req_get_hdr_value_str(r,"Authorization",h,sizeof h)!=ESP_OK||strcmp(h,auth)){
@@ -183,6 +282,7 @@ static esp_err_t handle(httpd_req_t *r){
     xSemaphoreTake(lock,portMAX_DELAY);
     expire_learning(esp_timer_get_time());
     expire_switch_learning(esp_timer_get_time());
+    expire_ir_learning(esp_timer_get_time());
     if(!strcmp(r->uri,"/backup")&&r->method==HTTP_GET){
         Profiles copy=profiles;
         xSemaphoreGive(lock);
@@ -208,21 +308,28 @@ static esp_err_t handle(httpd_req_t *r){
     unsigned mask=0;
     for(int i=0;i<18;i++)if(profiles.codes[i])mask|=1u<<i;
     FanState a=fan_states[0],b=fan_states[1];
-    snprintf(out,sizeof out,
+    int len=snprintf(out,sizeof out,
         "{\"fan1_speed\":%d,\"fan1_light\":%d,\"fan1_source\":\"%s\",\"fan1_requested_speed\":%d,"
         "\"fan2_speed\":%d,\"fan2_light\":%d,\"fan2_source\":\"%s\",\"fan2_requested_speed\":%d,"
         "\"listening\":%s,\"names\":[\"%s\",\"%s\"],\"mask\":%u,\"learning\":%d,\"pending\":%d,"
         "\"sw_mask\":%u,\"sw_count\":%d,\"sw_learning\":%d,\"sw_pending\":%d,"
-        "\"notice\":\"%s\",\"ip\":\"" IPSTR "\",\"version\":\"" VERSION "\"}",
+        "\"ir_mask\":%u,\"ir_count\":%d,\"ir_learning\":%d,\"ir_pending\":%d,\"ir_ready\":%s,\"ir_names\":[",
         a.speed,a.light,a.source,a.requested,b.speed,b.light,b.source,b.requested,
         active&&ready&&!ioerr?"true":"false",profiles.names[0],profiles.names[1],mask,learning,pending_slot,
-        switch_mask(),MAX_SWITCHES,sw_learning,sw_pending,notice,IP2STR(&ip.ip));
+        switch_mask(),MAX_SWITCHES,sw_learning,sw_pending,
+        (unsigned)ir_mask(),IR_SLOTS,ir_learning,ir_pending,ir_ready?"true":"false");
+    for(int i=0;i<IR_SLOTS && len>0 && (size_t)len<sizeof out;i++)
+        len+=snprintf(out+len,sizeof out-(size_t)len,"%s\"%s\"",i?",":"",ir_slots.slots[i].name);
+    if(len>0 && (size_t)len<sizeof out)
+        snprintf(out+len,sizeof out-(size_t)len,
+            "],\"notice\":\"%s\",\"ip\":\"" IPSTR "\",\"version\":\"" VERSION "\"}",
+            notice,IP2STR(&ip.ip));
     xSemaphoreGive(lock);
     httpd_resp_set_type(r,"application/json");
     return httpd_resp_sendstr(r,out);
 }
 void app_main(void){
-    ESP_LOGI("fan",VERSION " SCK%d MOSI%d MISO%d CS%d GDO0=%d GDO2=%d TX OFF",SCK,MOSI,MISO,CSN,GDO0,GDO2);
+    ESP_LOGI("fan",VERSION " SCK%d MOSI%d MISO%d CS%d GDO0=%d GDO2=%d IR_TX=%d IR_RX=%d TX OFF",SCK,MOSI,MISO,CSN,GDO0,GDO2,IR_TX,IR_RX);
     provision();
     ESP_ERROR_CHECK(nvs_flash_init_partition("fan_cfg"));
     ESP_ERROR_CHECK(nvs_open_from_partition("fan_cfg","community",NVS_READWRITE,&store));
@@ -230,6 +337,8 @@ void app_main(void){
     if(nvs_get_blob(store,"profiles",&p,&len)==ESP_OK&&len==sizeof p&&valid_profiles(&p))profiles=p;
     Switches sw;size_t swlen=sizeof sw;
     if(nvs_get_blob(store,"switches",&sw,&swlen)==ESP_OK&&swlen==sizeof sw&&valid_switches(&sw))switches=sw;
+    IrSlots saved_ir;size_t ir_len=sizeof saved_ir;
+    if(nvs_get_blob(store,"ir_meta",&saved_ir,&ir_len)==ESP_OK&&ir_len==sizeof saved_ir&&valid_ir_slots(&saved_ir))ir_slots=saved_ir;
     lock=xSemaphoreCreateMutex();edges=xQueueCreate(EDGE_QUEUE_LEN,sizeof(Edge));
     capacity=MAXF;
     frames=heap_caps_calloc(capacity,sizeof(Frame),MALLOC_CAP_SPIRAM);
@@ -237,6 +346,8 @@ void app_main(void){
     if(!frames){capacity=12;frames=heap_caps_calloc(capacity,sizeof(Frame),MALLOC_CAP_8BIT);}
     if(!frames){capacity=12;frames=calloc(capacity,sizeof(Frame));}
     if(!frames)capacity=0;
+    gpio_set_level(IR_TX,IR_TX_ACTIVE_LOW?1:0);
+    gpio_set_direction(IR_TX,GPIO_MODE_OUTPUT);
     gpio_set_direction(GDO0,GPIO_MODE_INPUT);gpio_set_direction(GDO2,GPIO_MODE_INPUT);
     ready=radio_init()&&tune();
     ESP_LOGI("fan","RX=%d part=%d rev=%d",ready,part,rev);
@@ -244,12 +355,13 @@ void app_main(void){
     ESP_ERROR_CHECK(gpio_isr_handler_add(GDO2,edge,NULL));
     gpio_intr_disable(GDO2);gpio_set_intr_type(GDO2,GPIO_INTR_ANYEDGE);
     if(!lock)abort();
+    if(!ir_capture_start())ESP_LOGW("fan","IR receiver unavailable; IR stays disabled");
     if(!edges||xTaskCreate(capture,"capture",4096,NULL,6,NULL)!=pdPASS){
         ESP_LOGE("fan","RF capture unavailable (out of memory); web and TX stay usable");
         capacity=0;
     }
     listen_background();
-    httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();cfg.max_uri_handlers=9;cfg.stack_size=8192;cfg.lru_purge_enable=true;
+    httpd_config_t cfg=HTTPD_DEFAULT_CONFIG();cfg.max_uri_handlers=9;cfg.stack_size=12288;cfg.lru_purge_enable=true;
     httpd_handle_t server;ESP_ERROR_CHECK(httpd_start(&server,&cfg));
     const char *paths[]={"/","/state","/backup","/action","/restore","/ota"};
     for(int i=0;i<6;i++){

@@ -22,7 +22,7 @@ async def async_setup(hass, config):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(url, str(path), False)]
         )
-        frontend.add_extra_js_url(hass, f"{url}?v=0.2.11")
+        frontend.add_extra_js_url(hass, f"{url}?v=0.2.12")
     except Exception:
         logging.getLogger(__name__).exception(
             "Cannot register the dashboard card. Fan entities remain available"
@@ -89,6 +89,15 @@ def device_info(entry, fan):
     return {
         "identifiers": {(DOMAIN, f"{entry.entry_id}_{fan}")},
         "name": f"Quạt {fan} Việt Phương",
+        "manufacturer": "Việt Phương",
+        "configuration_url": f"http://{entry.data['host']}",
+    }
+
+
+def device_info_ir(entry):
+    return {
+        "identifiers": {(DOMAIN, f"{entry.entry_id}_ir")},
+        "name": "Điều khiển hồng ngoại",
         "manufacturer": "Việt Phương",
         "configuration_url": f"http://{entry.data['host']}",
     }

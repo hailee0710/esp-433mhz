@@ -214,28 +214,33 @@ static bool parse_id(const char *p,uint16_t *id,const char **rest){
     return true;
 }
 static void migrate_layout(void){
-    Layout next={.magic=LAYOUT_MAGIC,.next_dev=1,.next_btn=1};
+    Layout *next=malloc(sizeof *next);
+    if(!next)return;
+    memset(next,0,sizeof *next);
+    next->magic=LAYOUT_MAGIC;
+    next->next_dev=1;
+    next->next_btn=1;
     bool changed=false;
     for(int f=0;f<2;f++){
         bool used=false;
         for(int r=0;r<FAN_ROLES;r++)if(profiles.codes[f*FAN_ROLES+r]){used=true;break;}
         if(!used)continue;
-        int di=free_device_slot(&next);
+        int di=free_device_slot(next);
         if(di<0)break;
-        LayoutDevice *d=&next.devices[di];
-        d->id=layout_alloc_id(&next,true);
-        if(!d->id)break;
+        LayoutDevice *d=&next->devices[di];
+        d->id=layout_alloc_id(next,true);
+        if(!d->id)goto done;
         d->type=DEV_FAN;d->fan=(uint8_t)f;
         char fallback[16];snprintf(fallback,sizeof fallback,"Quạt %d",f+1);
         fit_layout_name(d->name,profiles.names[f],fallback);
         changed=true;
         for(int r=0;r<FAN_ROLES;r++){
             if(!profiles.codes[f*FAN_ROLES+r])continue;
-            int bi=free_button_slot(&next);
+            int bi=free_button_slot(next);
             if(bi<0)break;
-            LayoutButton *b=&next.buttons[bi];
-            b->id=layout_alloc_id(&next,false);
-            if(!b->id)break;
+            LayoutButton *b=&next->buttons[bi];
+            b->id=layout_alloc_id(next,false);
+            if(!b->id)goto done;
             b->dev=(uint8_t)di;b->slot=(uint8_t)r;
             strncpy(b->name,fan_button_labels[r],LAYOUT_NAME_LEN-1);
         }
@@ -243,21 +248,21 @@ static void migrate_layout(void){
     bool sw_any=false;
     for(int s=0;s<MAX_SWITCHES;s++)if(switches.slots[s].used){sw_any=true;break;}
     if(sw_any){
-        int di=free_device_slot(&next);
+        int di=free_device_slot(next);
         if(di>=0){
-            LayoutDevice *d=&next.devices[di];
-            d->id=layout_alloc_id(&next,true);
-            if(!d->id)return;
+            LayoutDevice *d=&next->devices[di];
+            d->id=layout_alloc_id(next,true);
+            if(!d->id)goto done;
             d->type=DEV_SWITCH;
             strcpy(d->name,"Công tắc 433 MHz");
             changed=true;
             for(int s=0;s<MAX_SWITCHES;s++){
                 if(!switches.slots[s].used)continue;
-                int bi=free_button_slot(&next);
+                int bi=free_button_slot(next);
                 if(bi<0)break;
-                LayoutButton *b=&next.buttons[bi];
-                b->id=layout_alloc_id(&next,false);
-                if(!b->id)break;
+                LayoutButton *b=&next->buttons[bi];
+                b->id=layout_alloc_id(next,false);
+                if(!b->id)goto done;
                 b->dev=(uint8_t)di;b->slot=(uint8_t)s;
                 char fallback[16];snprintf(fallback,sizeof fallback,"Nút %d",s+1);
                 fit_layout_name(b->name,fallback,fallback);
@@ -267,31 +272,33 @@ static void migrate_layout(void){
     bool ir_any=false;
     for(int s=0;s<IR_SLOTS;s++)if(ir_slots.slots[s].used){ir_any=true;break;}
     if(ir_any){
-        int di=free_device_slot(&next);
+        int di=free_device_slot(next);
         if(di>=0){
-            LayoutDevice *d=&next.devices[di];
-            d->id=layout_alloc_id(&next,true);
-            if(!d->id)return;
+            LayoutDevice *d=&next->devices[di];
+            d->id=layout_alloc_id(next,true);
+            if(!d->id)goto done;
             d->type=DEV_IR;
             strcpy(d->name,"Hồng ngoại");
             changed=true;
             for(int s=0;s<IR_SLOTS;s++){
                 if(!ir_slots.slots[s].used)continue;
-                int bi=free_button_slot(&next);
+                int bi=free_button_slot(next);
                 if(bi<0)break;
-                LayoutButton *b=&next.buttons[bi];
-                b->id=layout_alloc_id(&next,false);
-                if(!b->id)break;
+                LayoutButton *b=&next->buttons[bi];
+                b->id=layout_alloc_id(next,false);
+                if(!b->id)goto done;
                 b->dev=(uint8_t)di;b->slot=(uint8_t)s;
                 char fallback[16];snprintf(fallback,sizeof fallback,"Lệnh %d",s+1);
                 fit_layout_name(b->name,ir_slots.slots[s].name,fallback);
             }
         }
     }
-    if(changed && valid_layout(&next)){
-        if(nvs_set_blob(store,"layout",&next,sizeof next)==ESP_OK)nvs_commit(store);
-        layout=next;
+    if(changed && valid_layout(next)){
+        if(nvs_set_blob(store,"layout",next,sizeof *next)==ESP_OK)nvs_commit(store);
+        layout=*next;
     }
+done:
+    free(next);
 }
 static void sync_layout_with_profiles(void){
     Layout next=layout;
@@ -1117,9 +1124,12 @@ void app_main(void){
     if(nvs_get_blob(store,"switches",&sw,&swlen)==ESP_OK&&swlen==sizeof sw&&valid_switches(&sw))switches=sw;
     IrSlots saved_ir;size_t ir_len=sizeof saved_ir;
     if(nvs_get_blob(store,"ir_meta",&saved_ir,&ir_len)==ESP_OK&&ir_len==sizeof saved_ir&&valid_ir_slots(&saved_ir))ir_slots=saved_ir;
-    Layout saved_layout;size_t layout_len=sizeof saved_layout;
-    if(nvs_get_blob(store,"layout",&saved_layout,&layout_len)==ESP_OK&&layout_len==sizeof saved_layout&&valid_layout(&saved_layout))layout=saved_layout;
-    else migrate_layout();
+    size_t layout_len=sizeof layout;
+    if(!(nvs_get_blob(store,"layout",&layout,&layout_len)==ESP_OK&&
+         layout_len==sizeof layout&&valid_layout(&layout))){
+        layout=(Layout){.magic=LAYOUT_MAGIC,.next_dev=1,.next_btn=1};
+        migrate_layout();
+    }
     bool cleared_staging=false;
     for(int i=0;i<IR_SLOTS;i++){
         char key[16];snprintf(key,sizeof key,"tir%d",i);

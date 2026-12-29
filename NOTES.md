@@ -5,6 +5,22 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 
 ---
 
+## 2026-12-29 — Web ESP: sidebar trái dạng cây, mobile drawer, dark mode (c3.7)
+
+**Bối cảnh**: user muốn bỏ 2 tab ngang của web ESP (`device/main/index.html`), thay bằng sidebar trái dạng tree để điều hướng nhanh, hỗ trợ mobile, và thêm giao diện tối.
+
+**Đã làm**:
+- `device/main/index.html` viết lại bố cục app shell 2 cột: sidebar trái sticky 264px + vùng nội dung. Cây điều hướng gồm nhóm **Thiết bị** (động theo `/state`: từng thiết bị có nút thu/mở, cây con liệt kê các nút; chấm màu theo loại quạt/công tắc/IR) và nhóm **Cài đặt** (Trạng thái, Wi-Fi 2,4 GHz, Đổi mật khẩu, Sao lưu & khôi phục, Cập nhật OTA, Thông tin thiết bị). Click node thiết bị/nút sẽ chuyển panel, cuộn tới đúng thẻ/hàng và flash outline; click mục Cài đặt sẽ mở `<details>` tương ứng; có active highlight.
+- Mobile ≤900px: sidebar thành off-canvas drawer trượt từ trái (nền mờ backdrop, nút ☰ trên topbar, nút ✕ trong sidebar, đóng khi chọn mục/click nền/bấm Esc/resize lên desktop), body khóa cuộn khi mở.
+- Dark mode: toàn bộ màu chuyển sang CSS variables (`:root` sáng, `html[data-theme="dark"]` tối), nút chuyển ☾ Tối / ☀ Sáng trên topbar, lưu lựa chọn vào `localStorage` key `vp-fan-theme`, lần đầu tự theo `prefers-color-scheme` và nghe thay đổi hệ thống nếu chưa chọn tay. Script nhỏ trong `<head>` set theme sớm tránh nháy.
+- Giữ nguyên toàn bộ ID/hành vi cũ (`#tab-devices`, `#tab-settings`, `#devices`, form/action học-gửi-tên-xóa, upload backup/OTA…); bỏ `role=tablist` và nút tab ngang.
+- Bump firmware `1.0.0-community-c3.7` (`board.h`, `CMakeLists.txt`), web `1.0.0-c3.7`, trang nạp `BETA 7`. Build lại Docker `espressif/idf:v5.5` ở `/tmp/c3ui` (`0xf5ca0`, còn 45% trống), tạo lại `web/firmware/community-usb.bin` + `community-ota.bin` + `SHA256SUMS` (tail từ 0x10000 khớp OTA).
+- `test_ui.py`: chuyển sang test sidebar tree (mobile mở drawer, chọn nút hiện flash, chọn Cài đặt mở details), kiểm tra dark mode lưu qua reload + toggle lại, thu/mở nhánh thiết bị, layout desktop sidebar luôn hiện không có nút ☰; thêm fallback đường dẫn Chrome hệ thống và stub route `tools/install-button.js` (file này không có trong repo nên test trang nạp vốn fail).
+
+**Verify**: `node --check` JS trong HTML, `py_compile test_ui.py`, host test `gcc ... device/tests/test.c` pass, `test_ui.py` → `UI_OK` (Playwright cài tạm trong `/tmp/opencode/pwvenv`, chạy Chrome `/usr/sbin/google-chrome-stable`), ảnh chụp desktop sáng/tối + mobile drawer kiểm tra ổn, `scrollWidth <= viewport` ở 360/390/768/1240.
+
+**Đã nạp (2026-12-29)**: nạp `vp_fan_community.bin` (`a8900656…`) qua Docker `--device=/dev/ttyACM1` vào cả `ota_0` 0x10000 và `ota_1` 0x1d0000, hash verified; đọc log boot xác nhận `App version: 1.0.0-community-c3.7`, boot từ `0x1d0000`; HTTP `192.168.5.87/state` trả 401 (thiết bị sống), NVS/cấu hình giữ nguyên.
+
 ## 2026-12-29 — Thiết bị/nút động, đổi tên, web 2 tab, bỏ thương hiệu, HA 0.3.1
 
 **Bối cảnh**: user muốn đổi tên nút quạt (cả HA và web ESP), tự tạo thiết bị/nút riêng (nút + tạo thiết bị theo tên + loại điều khiển, rồi + thêm nút trong thiết bị), sửa firmware/web, bỏ hết thương hiệu cũ khỏi giao diện, chia web thành các tab như Thiết bị/Cài đặt.

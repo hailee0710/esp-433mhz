@@ -13,12 +13,19 @@ base_state = dict(
     ip='192.168.1.1', version='1.0-test',
 )
 
+import os
+CHROME=next((p for p in ['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/sbin/google-chrome-stable','/usr/bin/chromium'] if os.path.exists(p)),None)
+def sidebar_hidden(p):
+ p.wait_for_function("getComputedStyle(document.getElementById('sidebar')).visibility==='hidden'")
+ assert p.locator('#sidebar').is_hidden()
+
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+ b=pw.chromium.launch(**({'executable_path':CHROME} if CHROME else {}),args=['--no-sandbox'])
  for w in [360,390,768,1240]:
   p=b.new_page(viewport=dict(width=w,height=930))
   err=[]
   p.on('pageerror',lambda e:err.append(str(e)))
+  p.route('**/tools/install-button.js',lambda route:route.fulfill(content_type='application/javascript',body="customElements.define('esp-web-install-button',class extends HTMLElement{})"))
   p.goto('http://127.0.0.1:8765/web/')
   print('installer',w,p.evaluate('document.documentElement.scrollWidth'),err)
   assert p.locator('#install').is_hidden()
@@ -82,13 +89,58 @@ with sync_playwright() as pw:
  p.on('dialog', lambda d: d.accept('Tắt nhanh'))
  p.locator('[data-action="rename-btn"]').click()
  p.wait_for_function("document.querySelector('.btn-name')?.textContent === 'Tắt nhanh'")
- p.locator('#tab-btn-settings').click()
+ sidebar_hidden(p)
+ p.locator('#menu-toggle').click()
+ p.wait_for_function("getComputedStyle(document.getElementById('sidebar')).visibility==='visible'")
+ assert p.locator('#sidebar').is_visible()
+ assert 'Phòng khách' in p.locator('#tree-devices').inner_text()
+ assert 'Tắt nhanh' in p.locator('#tree-devices').inner_text()
+ p.locator('#sidebar [data-nav="button"]').click()
+ p.wait_for_selector('.btn-row.flash')
+ sidebar_hidden(p)
+ p.locator('#menu-toggle').click()
+ p.locator('#sidebar [data-nav="settings"][data-section="status"]').click()
  assert p.locator('#tab-settings').is_visible()
  assert p.locator('#st-version').inner_text()=='1.0-test'
+ sidebar_hidden(p)
+ # Dark mode toggle persists across reload.
+ p.locator('#theme-toggle').click()
+ assert p.evaluate("document.documentElement.dataset.theme")=='dark'
+ p.reload()
+ p.wait_for_selector('.device')
+ p.wait_for_function("document.getElementById('head-status').textContent !== 'Đang kiểm tra…'")
+ assert p.evaluate("document.documentElement.dataset.theme")=='dark'
  assert err==[]
  assert p.evaluate('document.documentElement.scrollWidth')<=390
+ p.locator('#menu-toggle').click()
+ p.locator('#sidebar [data-toggle-device]').click()
+ assert p.locator('#sidebar .tree-branch').first.evaluate("el=>!el.classList.contains('open')")
+ p.locator('#sidebar [data-toggle-device]').click()
+ assert p.locator('#sidebar .tree-branch').first.evaluate("el=>el.classList.contains('open')")
+ p.locator('#sidebar [data-nav="settings"][data-section="wifi"]').click()
+ assert p.locator('#settings-wifi').evaluate("el=>el.open && !el.closest('#tab-settings').hidden")
+ p.screenshot(path='device-ui-dark.png',full_page=True)
+ p.locator('#theme-toggle').click()
+ assert p.evaluate("document.documentElement.dataset.theme")=='light'
  p.screenshot(path='device-ui.png',full_page=True)
  print('device ui ok',err)
+ p.close()
+
+ # Desktop layout shows persistent sidebar, no hamburger.
+ p=b.new_page(viewport=dict(width=1240,height=930))
+ err=[]
+ p.on('pageerror',lambda e:err.append(str(e)))
+ p.route('**/state',lambda route:route.fulfill(json=base_state))
+ p.goto('http://127.0.0.1:8765/device/main/')
+ p.wait_for_selector('#empty:not([hidden])')
+ assert p.locator('#sidebar').is_visible()
+ assert p.locator('#menu-toggle').is_hidden()
+ assert p.evaluate('document.documentElement.scrollWidth')<=1240
+ p.locator('#sidebar [data-nav="settings"][data-section="ota"]').click()
+ assert p.locator('#settings-ota').evaluate("el=>el.open")
+ p.locator('#sidebar [data-nav="devices"]').click()
+ assert p.locator('#tab-devices').is_visible()
+ assert not err
  p.close()
 
  # Empty layout still renders cleanly on all widths.

@@ -1,152 +1,297 @@
-<!doctype html><html lang="vi"><meta charset="UTF-8"><title>Bộ điều khiển thông minh</title>
+<!doctype html><html lang="vi"><head>
+<meta charset="UTF-8"><title>Bộ điều khiển thông minh</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+(function(){
+  var t=null;
+  try{t=localStorage.getItem('vp-fan-theme')}catch(e){}
+  if(t!=='light'&&t!=='dark'){
+    try{t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){t='light'}
+  }
+  document.documentElement.dataset.theme=t;
+})();
+</script>
 <style>
 [hidden]{display:none!important}*{box-sizing:border-box}
-body{background:#eef5f2;color:#163934;font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:auto;padding:18px}
+:root{
+  color-scheme:light;
+  --bg:#eef5f2;--surface:#ffffff;--surface-2:#f1f7f5;--surface-3:#e5f1ee;
+  --text:#163934;--muted:#5b7771;--muted-2:#52716b;--border:#e0ece9;--border-2:#d3e3df;
+  --primary:#096959;--primary-hover:#0b5149;--primary-ink:#ffffff;--link:#096959;
+  --ghost-bg:#e7f0ee;--ghost-hover:#dbe9e6;--input-bg:#edf4f3;--placeholder:#7b948f;
+  --danger-bg:#fff0ec;--danger-ink:#8b2c1a;--danger-border:#e5b9ae;
+  --hint-bg:#173f3c;--hint-text:#ffffff;--hint-tip:#bcd8d3;--hint-cancel:#3b5c58;
+  --hint-save:#ffdb86;--hint-save-ink:#24382f;--result:#ffdf89;
+  --fan-bg:#fff5df;--fan-ink:#7b5316;
+  --chip-bg:#e5f1ee;--chip-ink:#256158;
+  --badge-learned-bg:#e2f3e8;--badge-learned-ink:#17613d;
+  --badge-off-bg:#edf2f1;--badge-off-ink:#68807b;
+  --badge-learning-bg:#fff0c9;--badge-learning-ink:#7c5210;
+  --badge-pending-bg:#ffe0d2;--badge-pending-ink:#8a3a20;
+  --sidebar-bg:#ffffff;--sidebar-border:#dce9e6;--active-bg:#dcebe7;--active-ink:#0c5e53;
+  --dot-fan:#d99a2b;--dot-switch:#1aa38d;--dot-ir:#8c6fd6;
+  --backdrop:rgba(10,30,28,.45);--shadow:0 1px 3px #0002;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0d1716;--surface:#131f1d;--surface-2:#182725;--surface-3:#1d302d;
+  --text:#e4f1ee;--muted:#9db8b2;--muted-2:#8faaa4;--border:#233431;--border-2:#2d423e;
+  --primary:#0f7f6e;--primary-hover:#129583;--primary-ink:#ffffff;--link:#5fd3bd;
+  --ghost-bg:#1d2e2b;--ghost-hover:#263b37;--input-bg:#162522;--placeholder:#708a85;
+  --danger-bg:#3a1d17;--danger-ink:#ffb4a3;--danger-border:#5c2c22;
+  --hint-bg:#182f2c;--hint-text:#f0fbf8;--hint-tip:#a9c9c2;--hint-cancel:#2b4743;
+  --hint-save:#ffdb86;--hint-save-ink:#24382f;--result:#ffdf89;
+  --fan-bg:#3a2f17;--fan-ink:#f4cf85;
+  --chip-bg:#1a3330;--chip-ink:#8fdccf;
+  --badge-learned-bg:#173526;--badge-learned-ink:#7fe0a5;
+  --badge-off-bg:#1c2927;--badge-off-ink:#9ab0ac;
+  --badge-learning-bg:#3a3016;--badge-learning-ink:#f5cf7a;
+  --badge-pending-bg:#3f2419;--badge-pending-ink:#ffb08f;
+  --sidebar-bg:#111c1a;--sidebar-border:#22322f;--active-bg:#1b3633;--active-ink:#9fe9da;
+  --dot-fan:#e0aa4e;--dot-switch:#35c2ab;--dot-ir:#a88cf0;
+  --backdrop:rgba(0,0,0,.6);--shadow:0 1px 3px #0006;
+}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
 h1,h2,h3,p{margin:0}h1{font-size:24px;line-height:1.2}
 button,input,select,a{font:inherit;padding:9px 11px;border:0;border-radius:10px}
-button,a{cursor:pointer;color:#fff;background:#096959;margin:2px 0;text-decoration:none;display:inline-block}
-button.ghost{background:#e7f0ee;color:#163934;border:1px solid #c7dbd7}
-button.primary{background:#096959}
-button.danger{background:#fff0ec;color:#8b2c1a;border:1px solid #e5b9ae}
+button,a{cursor:pointer;color:var(--primary-ink);background:var(--primary);margin:2px 0;text-decoration:none;display:inline-block}
+button:hover,a:hover{background:var(--primary-hover)}
+button.ghost{background:var(--ghost-bg);color:var(--text);border:1px solid var(--border-2)}
+button.ghost:hover{background:var(--ghost-hover)}
+button.primary{background:var(--primary)}
+button.danger{background:var(--danger-bg);color:var(--danger-ink);border:1px solid var(--danger-border)}
 button:disabled{opacity:.4;cursor:default}
-input,select{width:100%;background:#edf4f3;margin:4px 0;border:1px solid #d3e3df}
-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-header small{display:block;font-weight:700;letter-spacing:.08em;color:#58817a;font-size:11px}
-.status-pill{background:#dcece8;color:#24564e;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
-.tabs{display:flex;gap:6px;background:#dcebe7;padding:5px;border-radius:14px;margin:12px 0 16px}
-.tab{flex:1;background:transparent;color:#26534c;margin:0;font-weight:650;padding:9px 12px}
-.tab.active{background:#fff;color:#0c5e53;box-shadow:0 1px 3px #0002}
-.tab-panel{display:block}
-.card,section.panel,details{background:#fff;border-radius:18px;padding:16px;margin:12px 0;border:1px solid #e0ece9}
+input,select{width:100%;background:var(--input-bg);color:var(--text);margin:4px 0;border:1px solid var(--border-2)}
+input::placeholder{color:var(--placeholder)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+.app{max-width:1180px;margin:0 auto;padding:18px;display:grid;grid-template-columns:264px minmax(0,1fr);gap:20px;align-items:start}
+.main{min-width:0}
+.sidebar{position:sticky;top:18px;max-height:calc(100vh - 36px);overflow:auto;background:var(--sidebar-bg);border:1px solid var(--sidebar-border);border-radius:18px;padding:14px;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.brand-mark{width:36px;height:36px;border-radius:11px;background:var(--chip-bg);color:var(--chip-ink);display:grid;place-items:center;font-size:19px;flex:0 0 auto}
+.brand small{display:block;font-weight:700;letter-spacing:.08em;color:var(--muted);font-size:10px}
+.brand b{font-size:16px;letter-spacing:-.2px}
+.brand .icon-btn{margin-left:auto}
+.nav-label{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:8px 4px 4px}
+.tree,.tree-children{list-style:none;margin:0;padding:0}
+.tree-children{margin:2px 0 4px 10px;padding-left:10px;border-left:1px dashed var(--border-2)}
+.tree-row{display:flex;align-items:center;gap:2px}
+.tree-toggle{background:transparent;color:var(--muted);border:0;padding:0;margin:0;width:24px;height:30px;display:inline-grid;place-items:center;border-radius:7px;flex:0 0 auto;font-size:12px;line-height:1;transition:transform .16s ease}
+.tree-toggle:hover{background:var(--ghost-bg);color:var(--text)}
+.tree-group:not(.open)>.tree-children,.tree-branch:not(.open)>.tree-children{display:none}
+.tree-group:not(.open)>.tree-row>.tree-toggle,.tree-branch:not(.open)>.tree-row>.tree-toggle{transform:rotate(-90deg)}
+.tree-link{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:transparent;color:var(--text);border:0;margin:1px 0;padding:7px 8px;border-radius:9px;font-weight:600;text-align:left;overflow-wrap:anywhere}
+.tree-link:hover{background:var(--ghost-bg)}
+.tree-link.active{background:var(--active-bg);color:var(--active-ink)}
+.tree-link.leaf{font-weight:500;font-size:13.5px;color:var(--muted);padding:5px 8px}
+.tree-link.leaf.active{color:var(--active-ink);font-weight:600}
+.tree-count{margin-left:auto;font-size:11px;font-weight:700;background:var(--surface-3);color:var(--muted);border-radius:999px;padding:1px 7px;flex:0 0 auto}
+.tree-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;margin-left:auto}
+.tree-dot.type-fan{background:var(--dot-fan)}.tree-dot.type-switch{background:var(--dot-switch)}.tree-dot.type-ir{background:var(--dot-ir)}
+.tree-empty{padding:3px 8px;font-size:12px;color:var(--muted)}
+.sidebar-foot{margin-top:12px;padding-top:10px;border-top:1px solid var(--sidebar-border);font-size:12px;color:var(--muted)}
+
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.topbar-left{display:flex;align-items:center;gap:10px;min-width:0}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.topbar small{display:block;font-weight:700;letter-spacing:.08em;color:var(--muted);font-size:11px}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;border-radius:10px;background:var(--ghost-bg);color:var(--text);border:1px solid var(--border-2);font-size:18px;line-height:1;flex:0 0 auto}
+.icon-btn:hover{background:var(--ghost-hover)}
+.theme-btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px;padding:8px 12px}
+.only-mobile{display:none}
+.status-pill{background:var(--active-bg);color:var(--active-ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
+.backdrop{position:fixed;inset:0;background:var(--backdrop);z-index:15;backdrop-filter:blur(2px)}
+
+.card,section.panel,details,.device,.form-card{background:var(--surface);border-radius:18px;padding:16px;margin:12px 0;border:1px solid var(--border)}
 details summary{font-weight:700;cursor:pointer}
-#hint{position:sticky;top:6px;z-index:2;background:#173f3c;color:#fff;padding:12px 14px;border-radius:14px;margin:10px 0}
+#hint{position:sticky;top:6px;z-index:2;background:var(--hint-bg);color:var(--hint-text);padding:12px 14px;border-radius:14px;margin:10px 0}
 #hint .hint-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 #hint button{margin:2px}
-#hint #save{background:#ffdb86;color:#24382f;font-weight:700}
-#hint #cancel{background:#3b5c58}
+#hint #save{background:var(--hint-save);color:var(--hint-save-ink);font-weight:700}
+#hint #cancel{background:var(--hint-cancel);color:var(--hint-text)}
+#hint .small{color:var(--hint-tip)}
 #note{font-weight:600}
-#result{color:#ffdf89;min-height:20px;font-size:14px}
+#result{color:var(--result);min-height:20px;font-size:14px}
 .toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0}
-.toolbar p{color:#52716b;font-size:14px;max-width:480px}
-.empty{color:#68837e;font-size:14px;padding:8px 2px}
-.device{background:#fff;border:1px solid #dce9e6;border-radius:18px;padding:14px;margin:12px 0}
+.toolbar p{color:var(--muted-2);font-size:14px;max-width:480px}
+.empty{color:var(--muted);font-size:14px;padding:8px 2px}
+.device{scroll-margin-top:12px}
 .dev-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .dev-head h2{font-size:19px;overflow-wrap:anywhere}
 .dev-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
-.chip{background:#e5f1ee;color:#256158;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:650}
-.fan-state{background:#fff5df;color:#7b5316;border-radius:999px;padding:3px 9px;font-size:12px}
+.chip{background:var(--chip-bg);color:var(--chip-ink);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:650}
+.fan-state{background:var(--fan-bg);color:var(--fan-ink);border-radius:999px;padding:3px 9px;font-size:12px}
 .actions{display:flex;gap:6px;flex-wrap:wrap}
 .buttons{margin-top:12px}
-.btn-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border-top:1px solid #edf3f1;padding:8px 0}
+.btn-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border-top:1px solid var(--border);padding:8px 0;scroll-margin-top:12px}
 .btn-main{min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn-name{font-weight:600;overflow-wrap:anywhere;min-width:0}
 .badge{font-size:12px;border-radius:999px;padding:2px 8px;font-weight:650;white-space:nowrap}
-.badge.learned{background:#e2f3e8;color:#17613d}
-.badge.off{background:#edf2f1;color:#68807b}
-.badge.learning{background:#fff0c9;color:#7c5210}
-.badge.pending{background:#ffe0d2;color:#8a3a20}
+.badge.learned{background:var(--badge-learned-bg);color:var(--badge-learned-ink)}
+.badge.off{background:var(--badge-off-bg);color:var(--badge-off-ink)}
+.badge.learning{background:var(--badge-learning-bg);color:var(--badge-learning-ink)}
+.badge.pending{background:var(--badge-pending-bg);color:var(--badge-pending-ink)}
 .row-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .row-actions button{padding:7px 9px;font-size:13px}
 .dev-foot{margin-top:8px}
 .inline-form{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .inline-form input,.inline-form select{flex:1 1 160px;width:auto}
-.form-card{background:#fff;border:1px solid #dce9e6;border-radius:18px;padding:14px;margin:12px 0}
 .form-card form{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .form-card input,.form-card select{flex:1 1 170px;width:auto}
-.small{font-size:13px;color:#5b7771}
-#info{font-size:14px;color:#486761;margin-bottom:8px}
-#tab-settings details{margin:10px 0}
+.small{font-size:13px;color:var(--muted)}
+#info{font-size:14px;color:var(--muted-2);margin-bottom:8px}
+#tab-settings details{margin:10px 0;scroll-margin-top:12px}
 #tab-settings details > *:not(summary){margin-top:8px}
 #tab-settings input{max-width:420px}
 #backup-link{display:inline-block}
 .status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:8px}
-.status-grid div{background:#f1f7f5;border-radius:10px;padding:9px}
-.status-grid small{display:block;color:#67827d;font-size:12px}
+.status-grid div{background:var(--surface-2);border-radius:10px;padding:9px}
+.status-grid small{display:block;color:var(--muted);font-size:12px}
 .status-grid b{font-size:14px;overflow-wrap:anywhere}
+#settings-status,#settings-info{scroll-margin-top:12px}
+.flash{outline:2px solid var(--primary);outline-offset:2px}
+.btn-row.flash{background:var(--surface-3);border-radius:10px}
+
+@media(max-width:900px){
+  .app{display:block;padding:12px}
+  .sidebar{position:fixed;top:0;left:0;bottom:0;width:min(84vw,310px);max-height:none;border-radius:0 18px 18px 0;border-left:0;transform:translateX(-105%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s;box-shadow:none;overscroll-behavior:contain}
+  body.nav-open .sidebar{transform:none;visibility:visible;transition:transform .2s ease,visibility 0s;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+  body.nav-open{overflow:hidden}
+  .only-mobile{display:inline-flex}
+}
 @media(max-width:520px){
-  body{padding:12px}
+  body{padding:0}
+  .app{padding:12px}
   .btn-row{grid-template-columns:1fr}
   .row-actions{justify-content:flex-start}
   .actions{width:100%}
+  .topbar h1{font-size:20px}
+  .status-pill{font-size:12px;padding:4px 9px}
+  .theme-btn{padding:8px 10px}
+  .card,section.panel,details,.device,.form-card{padding:14px}
 }
 </style>
-<header>
-  <div><small>SMART CONTROLLER</small><h1>Bộ điều khiển</h1></div>
-  <span id="head-status" class="status-pill">Đang kiểm tra…</span>
-</header>
-<nav class="tabs" role="tablist" aria-label="Các mục">
-  <button class="tab active" id="tab-btn-devices" role="tab" aria-controls="tab-devices" aria-selected="true" data-tab="devices">Thiết bị</button>
-  <button class="tab" id="tab-btn-settings" role="tab" aria-controls="tab-settings" aria-selected="false" data-tab="settings">Cài đặt</button>
-</nav>
-<div id="tab-devices" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-devices">
-  <div id="hint">
-    <div id="note"></div>
-    <div id="result" role="status" aria-live="polite"></div>
-    <div class="hint-row">
-      <span class="small" id="hint-tip">Chọn thiết bị rồi thêm nút hoặc học lệnh từ remote.</span>
-      <span><button id="save" hidden onclick="saveCurrent()">Lưu nút</button> <button id="cancel" hidden onclick="send('cancel','Đã hủy.')">Hủy</button></span>
+</head><body>
+<div class="app">
+  <aside id="sidebar" class="sidebar" aria-label="Điều hướng">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">◉</div>
+      <div><small>SMART CONTROLLER</small><b>Bộ điều khiển</b></div>
+      <button id="close-sidebar" class="icon-btn only-mobile" type="button" aria-label="Đóng menu">✕</button>
     </div>
-  </div>
-  <div class="toolbar">
-    <p>Mỗi thiết bị chứa các nút riêng. Nhấn “+ Thêm thiết bị” để tạo, rồi thêm nút và học từ remote.</p>
-    <button id="add-device" class="primary" onclick="openAddDevice()">+ Thêm thiết bị</button>
-  </div>
-  <div id="device-form" class="form-card" hidden>
-    <h3>Thêm thiết bị</h3>
-    <form id="add-device-form">
-      <select id="dev-type" aria-label="Loại điều khiển">
-        <option value="fan">Quạt 433 MHz</option>
-        <option value="switch">Công tắc 433 MHz</option>
-        <option value="ir">Hồng ngoại</option>
-      </select>
-      <input id="dev-name" placeholder="Tên thiết bị" maxlength="64" autocomplete="off">
-      <button class="primary" type="submit">Tạo</button>
-      <button class="ghost" type="button" onclick="closeAddDevice()">Hủy</button>
-    </form>
-    <p class="small">Tối đa 2 thiết bị quạt, 8 nút công tắc 433 MHz và 32 lệnh hồng ngoại. Tên tối đa 32 byte UTF-8.</p>
-  </div>
-  <p id="empty" class="empty">Đang tải…</p>
-  <div id="devices"></div>
-</div>
-<div id="tab-settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
-  <div class="card">
-    <h2>Trạng thái</h2>
-    <div class="status-grid">
-      <div><small>Phiên bản</small><b id="st-version">—</b></div>
-      <div><small>Địa chỉ IP</small><b id="st-ip">—</b></div>
-      <div><small>433 MHz</small><b id="st-rf">—</b></div>
-      <div><small>Hồng ngoại</small><b id="st-ir">—</b></div>
+    <nav aria-label="Cây điều hướng">
+      <div class="nav-label">Điều hướng</div>
+      <ul class="tree" role="tree">
+        <li class="tree-group open" role="treeitem" aria-expanded="true" data-group="devices">
+          <div class="tree-row">
+            <button class="tree-toggle" type="button" data-toggle-group="devices" aria-label="Thu hoặc mở nhóm Thiết bị">▾</button>
+            <button class="tree-link" type="button" data-nav="devices">Thiết bị <span class="tree-count" id="nav-device-count">0</span></button>
+          </div>
+          <ul class="tree-children" role="group" id="tree-devices"></ul>
+        </li>
+        <li class="tree-group open" role="treeitem" aria-expanded="true" data-group="settings">
+          <div class="tree-row">
+            <button class="tree-toggle" type="button" data-toggle-group="settings" aria-label="Thu hoặc mở nhóm Cài đặt">▾</button>
+            <button class="tree-link" type="button" data-nav="settings">Cài đặt</button>
+          </div>
+          <ul class="tree-children" role="group">
+            <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="status">Trạng thái</button></li>
+            <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="wifi">Wi-Fi 2,4 GHz</button></li>
+            <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="password">Đổi mật khẩu</button></li>
+            <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="backup">Sao lưu &amp; khôi phục</button></li>
+            <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="ota">Cập nhật OTA</button></li>
+            <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="info">Thông tin thiết bị</button></li>
+          </ul>
+        </li>
+      </ul>
+    </nav>
+    <div class="sidebar-foot">Chọn mục để chuyển nhanh đến thiết bị, nút hoặc cài đặt.</div>
+  </aside>
+  <div id="backdrop" class="backdrop" hidden></div>
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="menu-toggle" class="icon-btn only-mobile" type="button" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <div><small>SMART CONTROLLER</small><h1>Bộ điều khiển</h1></div>
+      </div>
+      <div class="topbar-right">
+        <span id="head-status" class="status-pill">Đang kiểm tra…</span>
+        <button id="theme-toggle" class="ghost theme-btn" type="button" aria-label="Chuyển sang giao diện tối">☾ Tối</button>
+      </div>
+    </header>
+    <div id="tab-devices" class="panel">
+      <div id="hint">
+        <div id="note"></div>
+        <div id="result" role="status" aria-live="polite"></div>
+        <div class="hint-row">
+          <span class="small" id="hint-tip">Chọn thiết bị rồi thêm nút hoặc học lệnh từ remote.</span>
+          <span><button id="save" hidden onclick="saveCurrent()">Lưu nút</button> <button id="cancel" hidden onclick="send('cancel','Đã hủy.')">Hủy</button></span>
+        </div>
+      </div>
+      <div class="toolbar">
+        <p>Mỗi thiết bị chứa các nút riêng. Nhấn “+ Thêm thiết bị” để tạo, rồi thêm nút và học từ remote.</p>
+        <button id="add-device" class="primary" onclick="openAddDevice()">+ Thêm thiết bị</button>
+      </div>
+      <div id="device-form" class="form-card" hidden>
+        <h3>Thêm thiết bị</h3>
+        <form id="add-device-form">
+          <select id="dev-type" aria-label="Loại điều khiển">
+            <option value="fan">Quạt 433 MHz</option>
+            <option value="switch">Công tắc 433 MHz</option>
+            <option value="ir">Hồng ngoại</option>
+          </select>
+          <input id="dev-name" placeholder="Tên thiết bị" maxlength="64" autocomplete="off">
+          <button class="primary" type="submit">Tạo</button>
+          <button class="ghost" type="button" onclick="closeAddDevice()">Hủy</button>
+        </form>
+        <p class="small">Tối đa 2 thiết bị quạt, 8 nút công tắc 433 MHz và 32 lệnh hồng ngoại. Tên tối đa 32 byte UTF-8.</p>
+      </div>
+      <p id="empty" class="empty">Đang tải…</p>
+      <div id="devices"></div>
     </div>
-  </div>
-  <details>
-    <summary>Kết nối Wi-Fi 2,4 GHz</summary>
-    <input id="ssid" placeholder="Tên Wi-Fi" autocomplete="off">
-    <input id="pass" type="password" placeholder="Mật khẩu" autocomplete="new-password">
-    <button onclick="connectWifi()">Kết nối</button>
-    <p class="small">Sau khi kết nối, ghi lại IP mới của thiết bị để thêm vào Home Assistant.</p>
-  </details>
-  <details>
-    <summary>Đổi mật khẩu</summary>
-    <p class="small">Mật khẩu mới dùng chung cho điểm truy cập Wi-Fi cấu hình và trang quản trị. Cập nhật lại mật khẩu trong Home Assistant sau khi đổi.</p>
-    <input id="pw" type="password" placeholder="16 chữ hoặc số" autocomplete="new-password">
-    <button onclick="changePassword()">Đổi mật khẩu</button>
-  </details>
-  <details>
-    <summary>Sao lưu và khôi phục</summary>
-    <p class="small">Tệp sao lưu chứa thiết bị, nút, mã quạt, công tắc 433 MHz và lệnh hồng ngoại. Không chứa Wi-Fi hay mật khẩu; giữ tệp riêng tư.</p>
-    <a id="backup-link" href="/backup" download>Tải bản sao</a>
-    <input id="restore-file" type="file" accept=".vpf">
-    <button onclick="uploadFile('restore-file','restore','Đã khôi phục.')">Khôi phục bản sao</button>
-  </details>
-  <details>
-    <summary>Cập nhật firmware (OTA)</summary>
-    <p class="small">Chọn tệp OTA dành riêng cho mạch này. Giữ nguồn trong khi nạp và tải lại trang khi thiết bị khởi động xong.</p>
-    <input id="ota-file" type="file" accept=".bin">
-    <button onclick="uploadFile('ota-file','ota','Đã nạp, chờ khởi động lại')">Cập nhật</button>
-  </details>
-  <div class="card">
-    <p class="small" id="info">Đang kiểm tra thiết bị…</p>
+    <div id="tab-settings" class="panel" hidden>
+      <div class="card" id="settings-status">
+        <h2>Trạng thái</h2>
+        <div class="status-grid">
+          <div><small>Phiên bản</small><b id="st-version">—</b></div>
+          <div><small>Địa chỉ IP</small><b id="st-ip">—</b></div>
+          <div><small>433 MHz</small><b id="st-rf">—</b></div>
+          <div><small>Hồng ngoại</small><b id="st-ir">—</b></div>
+        </div>
+      </div>
+      <details id="settings-wifi">
+        <summary>Kết nối Wi-Fi 2,4 GHz</summary>
+        <input id="ssid" placeholder="Tên Wi-Fi" autocomplete="off">
+        <input id="pass" type="password" placeholder="Mật khẩu" autocomplete="new-password">
+        <button onclick="connectWifi()">Kết nối</button>
+        <p class="small">Sau khi kết nối, ghi lại IP mới của thiết bị để thêm vào Home Assistant.</p>
+      </details>
+      <details id="settings-password">
+        <summary>Đổi mật khẩu</summary>
+        <p class="small">Mật khẩu mới dùng chung cho điểm truy cập Wi-Fi cấu hình và trang quản trị. Cập nhật lại mật khẩu trong Home Assistant sau khi đổi.</p>
+        <input id="pw" type="password" placeholder="16 chữ hoặc số" autocomplete="new-password">
+        <button onclick="changePassword()">Đổi mật khẩu</button>
+      </details>
+      <details id="settings-backup">
+        <summary>Sao lưu và khôi phục</summary>
+        <p class="small">Tệp sao lưu chứa thiết bị, nút, mã quạt, công tắc 433 MHz và lệnh hồng ngoại. Không chứa Wi-Fi hay mật khẩu; giữ tệp riêng tư.</p>
+        <a id="backup-link" href="/backup" download>Tải bản sao</a>
+        <input id="restore-file" type="file" accept=".vpf">
+        <button onclick="uploadFile('restore-file','restore','Đã khôi phục.')">Khôi phục bản sao</button>
+      </details>
+      <details id="settings-ota">
+        <summary>Cập nhật firmware (OTA)</summary>
+        <p class="small">Chọn tệp OTA dành riêng cho mạch này. Giữ nguồn trong khi nạp và tải lại trang khi thiết bị khởi động xong.</p>
+        <input id="ota-file" type="file" accept=".bin">
+        <button onclick="uploadFile('ota-file','ota','Đã nạp, chờ khởi động lại')">Cập nhật</button>
+      </details>
+      <div class="card" id="settings-info">
+        <p class="small" id="info">Đang kiểm tra thiết bị…</p>
+      </div>
+    </div>
   </div>
 </div>
 <script>
@@ -154,8 +299,47 @@ const el=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TYPE_LABELS={fan:'Quạt 433 MHz',switch:'Công tắc 433 MHz',ir:'Hồng ngoại'};
 const FAN_LABELS=['Tắt quạt','Số 1','Số 2','Số 3','Số 4','Số 5','Số 6','Tắt tất cả','Đảo đèn'];
+const THEME_KEY='vp-fan-theme';
 let state=null,busy=false,result='',layoutKey='';
-let ui={tab:'devices',addingDevice:false,addingButton:0};
+let ui={panel:'devices',addingDevice:false,addingButton:0,collapsedDevices:new Set(),collapsedGroups:new Set(),active:null};
+
+function applyTheme(theme,persist){
+  document.documentElement.dataset.theme=theme;
+  if(persist){try{localStorage.setItem(THEME_KEY,theme)}catch{}}
+  updateThemeButton();
+}
+function updateThemeButton(){
+  const btn=el('theme-toggle');
+  if(!btn)return;
+  const dark=document.documentElement.dataset.theme==='dark';
+  btn.textContent=dark?'☀ Sáng':'☾ Tối';
+  btn.setAttribute('aria-label',dark?'Chuyển sang giao diện sáng':'Chuyển sang giao diện tối');
+  btn.title=dark?'Chuyển sang giao diện sáng':'Chuyển sang giao diện tối';
+}
+
+function openSidebar(){
+  if(window.innerWidth>900)return;
+  document.body.classList.add('nav-open');
+  el('menu-toggle').setAttribute('aria-expanded','true');
+  el('backdrop').hidden=false;
+  const first=el('sidebar').querySelector('.tree-link');
+  if(first)setTimeout(()=>first.focus(),60);
+}
+function closeSidebar(){
+  const open=document.body.classList.contains('nav-open');
+  document.body.classList.remove('nav-open');
+  el('menu-toggle').setAttribute('aria-expanded','false');
+  el('backdrop').hidden=true;
+  if(open&&el('menu-toggle').offsetParent!==null)el('menu-toggle').focus();
+}
+
+function showPanel(panel){
+  ui.panel=panel;
+  for(const t of ['devices','settings']){
+    el('tab-'+t).hidden=t!==panel;
+  }
+  if(panel==='devices')updateStates();
+}
 
 function cleanName(value){
   if(value===null||value===undefined)return null;
@@ -218,12 +402,108 @@ function syncRoleName(select){
   if(input)input.value=FAN_LABELS[Number(select.value)]||'';
 }
 
+function applyActiveNav(){
+  document.querySelectorAll('#sidebar .tree-link.active').forEach(a=>a.classList.remove('active'));
+  const a=ui.active;
+  if(!a)return;
+  let link=null;
+  if(a.type==='devices')link=document.querySelector('#sidebar [data-nav="devices"]');
+  else if(a.type==='device')link=document.querySelector(`#sidebar [data-nav="device"][data-device="${a.deviceId}"]`);
+  else if(a.type==='button')link=document.querySelector(`#sidebar [data-nav="button"][data-device="${a.deviceId}"][data-button="${a.buttonId}"]`);
+  else if(a.type==='settings'){
+    link=document.querySelector(`#sidebar .tree-link.leaf[data-nav="settings"][data-section="${a.section}"]`);
+    if(!link)link=document.querySelector('#sidebar [data-nav="settings"]');
+  }
+  if(link)link.classList.add('active');
+}
+function renderTree(){
+  const devs=(state&&state.devices)||[];
+  el('nav-device-count').textContent=String(devs.length);
+  const html=[];
+  if(!devs.length)html.push('<li class="tree-empty">Chưa có thiết bị</li>');
+  for(const d of devs){
+    const open=!ui.collapsedDevices.has(d.id);
+    const buttons=d.buttons||[];
+    const kids=buttons.length
+      ?buttons.map(b=>`<li role="treeitem"><button class="tree-link leaf" type="button" data-nav="button" data-device="${d.id}" data-button="${b.id}">${esc(b.name)}</button></li>`).join('')
+      :'<li class="tree-empty">Chưa có nút</li>';
+    html.push(`<li class="tree-branch${open?' open':''}" role="treeitem" aria-expanded="${open}" data-tree-device="${d.id}">
+      <div class="tree-row">
+        <button class="tree-toggle" type="button" data-toggle-device="${d.id}" aria-label="Thu hoặc mở ${esc(d.name)}">▾</button>
+        <button class="tree-link" type="button" data-nav="device" data-device="${d.id}"><span>${esc(d.name)}</span><span class="tree-dot type-${esc(d.type)}"></span></button>
+      </div>
+      <ul class="tree-children" role="group">${kids}</ul>
+    </li>`);
+  }
+  el('tree-devices').innerHTML=html.join('');
+  applyActiveNav();
+}
+function toggleGroup(btn,group){
+  const li=btn.closest('.tree-group');
+  if(!li)return;
+  const open=!li.classList.contains('open');
+  li.classList.toggle('open',open);
+  li.setAttribute('aria-expanded',String(open));
+  if(open)ui.collapsedGroups.delete(group);else ui.collapsedGroups.add(group);
+}
+function toggleDevice(btn,devId){
+  const li=btn.closest('.tree-branch');
+  if(!li)return;
+  const open=!li.classList.contains('open');
+  li.classList.toggle('open',open);
+  li.setAttribute('aria-expanded',String(open));
+  if(open)ui.collapsedDevices.delete(devId);else ui.collapsedDevices.add(devId);
+}
+function reveal(node){
+  if(!node)return;
+  node.classList.remove('flash');
+  void node.offsetWidth;
+  node.classList.add('flash');
+  setTimeout(()=>node.classList.remove('flash'),1600);
+}
+function navigate(link){
+  const nav=link.dataset.nav;
+  closeSidebar();
+  if(nav==='devices'){
+    ui.active={type:'devices'};
+    showPanel('devices');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }else if(nav==='device'){
+    const devId=Number(link.dataset.device);
+    ui.active={type:'device',deviceId:devId};
+    showPanel('devices');
+    setTimeout(()=>{
+      const card=document.querySelector(`#devices .device[data-device="${devId}"]`);
+      if(card){card.scrollIntoView({behavior:'smooth',block:'start'});reveal(card);}
+    },0);
+  }else if(nav==='button'){
+    const devId=Number(link.dataset.device),btnId=Number(link.dataset.button);
+    ui.active={type:'button',deviceId:devId,buttonId:btnId};
+    showPanel('devices');
+    setTimeout(()=>{
+      const card=document.querySelector(`#devices .device[data-device="${devId}"]`);
+      const row=card&&card.querySelector(`.btn-row[data-button="${btnId}"]`);
+      if(row){row.scrollIntoView({behavior:'smooth',block:'center'});reveal(row);}
+    },0);
+  }else if(nav==='settings'){
+    const section=link.dataset.section||'status';
+    ui.active={type:'settings',section};
+    showPanel('settings');
+    const target=el('settings-'+section);
+    if(target){
+      if(target.tagName==='DETAILS')target.open=true;
+      setTimeout(()=>{target.scrollIntoView({behavior:'smooth',block:'start'});reveal(target);},0);
+    }
+  }
+  applyActiveNav();
+}
+
 function renderDevices(){
   const s=state||{};
   const devs=s.devices||[];
   el('empty').hidden=devs.length>0;
   el('empty').textContent=state?'Chưa có thiết bị nào. Nhấn “+ Thêm thiết bị” để bắt đầu.':'Đang tải…';
-  if(!devs.length){el('devices').innerHTML='';return;}
+  if(!devs.length){el('devices').innerHTML='';renderTree();return;}
   const usedSwitch=devs.reduce((n,d)=>n+(d.type==='switch'?(d.buttons||[]).length:0),0);
   const usedIr=devs.reduce((n,d)=>n+(d.type==='ir'?(d.buttons||[]).length:0),0);
   el('devices').innerHTML=devs.map(d=>{
@@ -248,6 +528,7 @@ function renderDevices(){
       </div>
     </article>`;
   }).join('');
+  renderTree();
 }
 function renderButtonRow(d,b){
   return `<div class="btn-row" data-button="${b.id}">
@@ -442,6 +723,14 @@ async function uploadFile(inputId,path,okMessage){
   }
 }
 
+el('sidebar').addEventListener('click',event=>{
+  const tg=event.target.closest('[data-toggle-group]');
+  if(tg){toggleGroup(tg,tg.dataset.toggleGroup);return;}
+  const td=event.target.closest('[data-toggle-device]');
+  if(td){toggleDevice(td,Number(td.dataset.toggleDevice));return;}
+  const link=event.target.closest('[data-nav]');
+  if(link)navigate(link);
+});
 el('devices').addEventListener('click',async event=>{
   const target=event.target.closest('button[data-action]');
   if(!target||target.disabled)return;
@@ -510,20 +799,21 @@ el('add-device-form').addEventListener('submit',async event=>{
   const ok=await send(`adddev:${type}:${name}`,'Đã thêm thiết bị.');
   if(ok)closeAddDevice();
 });
-el('tab-btn-devices').onclick=()=>showTab('devices');
-el('tab-btn-settings').onclick=()=>showTab('settings');
-function showTab(tab){
-  ui.tab=tab;
-  for(const t of ['devices','settings']){
-    const on=t===tab;
-    el('tab-'+t).hidden=!on;
-    const b=el('tab-btn-'+t);
-    b.classList.toggle('active',on);
-    b.setAttribute('aria-selected',String(on));
-  }
-  if(tab==='devices')updateStates();
-}
+el('menu-toggle').onclick=openSidebar;
+el('close-sidebar').onclick=closeSidebar;
+el('backdrop').onclick=closeSidebar;
+el('theme-toggle').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark',true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSidebar();});
+window.addEventListener('resize',()=>{if(window.innerWidth>900)closeSidebar();});
+try{
+  const mq=window.matchMedia('(prefers-color-scheme: dark)');
+  if(mq.addEventListener)mq.addEventListener('change',e=>{
+    let stored=null;try{stored=localStorage.getItem(THEME_KEY)}catch{}
+    if(!stored)applyTheme(e.matches?'dark':'light',false);
+  });
+}catch{}
+updateThemeButton();
 renderDevices();
 refresh();
 setInterval(refresh,1400);
-</script></html>
+</script></body></html>

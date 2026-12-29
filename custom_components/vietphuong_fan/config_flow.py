@@ -26,7 +26,7 @@ class FanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(host)
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title=f"Quạt thông minh ({host})",
+                    title=f"Bộ điều khiển ({host})",
                     data={"host": host, "password": user_input["password"]},
                 )
         return self.async_show_form(

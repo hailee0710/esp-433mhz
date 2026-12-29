@@ -16,13 +16,15 @@ static int reg(int addr,int value){
 }
 static int readreg(int a){return reg(a|(a>=0x30?0xc0:0x80),0);}
 static bool radio_init(void){
+    gpio_reset_pin(SCK);gpio_reset_pin(MOSI);gpio_reset_pin(MISO);gpio_reset_pin(CSN);
     gpio_set_direction(CSN,GPIO_MODE_OUTPUT);
     gpio_set_level(CSN,1);
-    gpio_set_pull_mode(MISO,GPIO_PULLUP_ONLY);
     spi_bus_config_t bus={.sclk_io_num=SCK,.mosi_io_num=MOSI,.miso_io_num=MISO,.quadwp_io_num=-1,.quadhd_io_num=-1};
     spi_device_interface_config_t cfg={.clock_speed_hz=1000000,.spics_io_num=-1,.queue_size=1};
-    return spi_bus_initialize(SPI2_HOST,&bus,SPI_DMA_DISABLED)==ESP_OK &&
-        spi_bus_add_device(SPI2_HOST,&cfg,&dev)==ESP_OK;
+    if(spi_bus_initialize(SPI2_HOST,&bus,SPI_DMA_DISABLED)!=ESP_OK ||
+       spi_bus_add_device(SPI2_HOST,&cfg,&dev)!=ESP_OK) return false;
+    gpio_set_pull_mode(MISO,GPIO_PULLUP_ONLY);
+    return true;
 }
 static unsigned bandwidth_bits(void) {
     switch (bw) {

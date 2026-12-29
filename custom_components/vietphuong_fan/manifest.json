@@ -1,7 +1,7 @@
 {
   "domain": "vietphuong_fan",
-  "name": "Quạt thông minh Việt Phương",
-  "version": "0.2.12",
+  "name": "Bộ điều khiển thông minh",
+  "version": "0.3.1",
   "config_flow": true,
   "iot_class": "local_polling",
   "dependencies": [

@@ -3,6 +3,7 @@
 #include "../main/fan_state.h"
 #include "../main/switch_state.h"
 #include "../main/ir_state.h"
+#include "../main/layout.h"
 static void make_ir_frame(IrFrame *f){
     int n=0;
     f->us[n++]=9000;f->us[n++]=4500;
@@ -24,6 +25,29 @@ int main(void){
     p[64]=250;p[65]=-8500;
     assert(decode(p,66,false).code==c && decode(p,66,false).protocol==RAW32);
     assert(!decode(p,66,true).protocol);
+    c=0xFCAE76A6u;
+    assert(check(c)==10);
+    for(int i=0;i<32;i++){
+        int one=(c>>(31-i))&1;
+        p[2*i]=one?750:250;p[2*i+1]=one?-250:-750;
+    }
+    p[64]=300;p[65]=-8000;
+    assert(decode(p,66,false).code==c && decode(p,66,false).protocol==RAW32);
+    c=next_code(c,1);
+    for(int i=0;i<32;i++){
+        int one=(c>>(31-i))&1;
+        p[2*i]=one?750:250;p[2*i+1]=one?-250:-750;
+    }
+    p[64]=300;p[65]=-8000;
+    assert(decode(p,66,false).code==c && decode(p,66,false).protocol==RAW32);
+    uint32_t s3=0xFCAE7CF9u, s6=0xFCAE7C24u;
+    assert(!same_key(s3,s6));
+    assert(next_code(s3,1)==0xFCAE7C8Eu);
+    assert(same_key(s3,next_code(s3,1)));
+    assert(next_code(s6,1)==0xFCAE7C35u);
+    assert(same_key(s6,next_code(s6,7)));
+    c=0x12345819u;
+    c=(c&~15u)|((8^1^8)&15);
     assert(valid_profiles(&profiles));
     begin_learning(1,0);observe_fan_code(c,true,100);
     assert(pending_slot<0);
@@ -171,5 +195,86 @@ int main(void){
     ir_slots.slots[31].used=1;
     assert(ir_mask()==0x80000001u);
     ir_slots=saved_ir;
+
+    Layout l={.magic=LAYOUT_MAGIC,.next_dev=1,.next_btn=1};
+    assert(valid_layout(&layout));
+    assert(valid_layout(&l));
+    assert(!layout_fan_used(&l,0,-1)&&!layout_fan_used(&l,1,-1));
+    assert(layout_find_device(&l,1)<0&&layout_find_button(&l,1)<0);
+    l.devices[0].id=layout_alloc_id(&l,true);
+    l.devices[0].type=DEV_FAN;l.devices[0].fan=0;
+    strcpy(l.devices[0].name,"Phòng khách");
+    assert(valid_layout(&l));
+    l.devices[1].id=layout_alloc_id(&l,true);
+    l.devices[1].type=DEV_FAN;l.devices[1].fan=0;
+    strcpy(l.devices[1].name,"Trùng quạt");
+    assert(!valid_layout(&l));
+    l.devices[1].fan=1;
+    strcpy(l.devices[1].name,"Phòng ngủ");
+    assert(valid_layout(&l));
+    assert(layout_fan_used(&l,0,-1)&&layout_fan_used(&l,1,-1));
+    assert(!layout_fan_used(&l,0,0));
+    l.devices[2].id=layout_alloc_id(&l,true);
+    l.devices[2].type=DEV_SWITCH;
+    strcpy(l.devices[2].name,"Công tắc");
+    assert(valid_layout(&l));
+    l.buttons[0].id=layout_alloc_id(&l,false);
+    l.buttons[0].dev=0;l.buttons[0].slot=0;
+    strcpy(l.buttons[0].name,"Tắt quạt");
+    assert(valid_layout(&l));
+    l.buttons[1].id=layout_alloc_id(&l,false);
+    l.buttons[1].dev=0;l.buttons[1].slot=0;
+    strcpy(l.buttons[1].name,"Trùng");
+    assert(!valid_layout(&l));
+    l.buttons[1].dev=1;l.buttons[1].slot=0;
+    strcpy(l.buttons[1].name,"Số 1");
+    assert(valid_layout(&l));
+    l.buttons[2].id=layout_alloc_id(&l,false);
+    l.buttons[2].dev=2;l.buttons[2].slot=0;
+    strcpy(l.buttons[2].name,"Đèn bàn");
+    assert(valid_layout(&l));
+    l.buttons[3].id=layout_alloc_id(&l,false);
+    l.buttons[3].dev=2;l.buttons[3].slot=0;
+    strcpy(l.buttons[3].name,"Trùng công tắc");
+    assert(!valid_layout(&l));
+    l.buttons[3].slot=1;
+    strcpy(l.buttons[3].name,"Đèn trần");
+    assert(valid_layout(&l));
+    assert(layout_find_device(&l,1)==0&&layout_find_device(&l,3)==2);
+    assert(layout_find_button_by_slot(&l,DEV_SWITCH,1)==3);
+    assert(layout_slot_used(&l,DEV_SWITCH,0)&&!layout_slot_used(&l,DEV_IR,0));
+    l.devices[0].id=0;
+    l.buttons[0].id=0;
+    l.buttons[1].id=0;
+    layout_compact(&l);
+    assert(valid_layout(&l));
+    assert(l.devices[0].id==2&&l.devices[1].id==3);
+    assert(l.buttons[0].dev==1&&l.buttons[1].dev==1);
+    strcpy(l.devices[0].name,"bad\"name");
+    assert(!valid_layout(&l));
+    strcpy(l.devices[0].name,"Tên hợp lệ");
+    assert(valid_layout(&l));
+    char longest[LAYOUT_NAME_LEN];memset(longest,'a',LAYOUT_NAME_LEN-1);longest[LAYOUT_NAME_LEN-1]=0;
+    strcpy(l.devices[0].name,longest);
+    assert(valid_layout(&l));
+    char toolong[LAYOUT_NAME_LEN+1];memset(toolong,'a',LAYOUT_NAME_LEN);toolong[LAYOUT_NAME_LEN]=0;
+    assert(!valid_layout_name(toolong));
+    assert(!valid_layout_name(""));
+    assert(!valid_layout_name("a\\b"));
+    char nonul[LAYOUT_NAME_LEN];memset(nonul,'a',sizeof nonul);
+    assert(!valid_layout_name(nonul));
+    memset(l.devices[0].name,'a',LAYOUT_NAME_LEN);
+    assert(!valid_layout(&l));
+    Layout ids={.magic=LAYOUT_MAGIC,.next_dev=1,.next_btn=1};
+    ids.devices[0].id=1;ids.devices[0].type=DEV_FAN;
+    strcpy(ids.devices[0].name,"A");
+    assert(layout_alloc_id(&ids,true)==2);
+    ids.next_dev=1;
+    ids.devices[1].id=2;ids.devices[1].type=DEV_FAN;ids.devices[1].fan=1;
+    strcpy(ids.devices[1].name,"B");
+    assert(layout_alloc_id(&ids,true)==3);
+    ids.next_dev=65535;
+    ids.devices[0].id=65535;
+    assert(layout_alloc_id(&ids,true)==1);
     return 0;
 }

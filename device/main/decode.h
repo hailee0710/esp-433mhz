@@ -46,7 +46,8 @@ static Decode decode(const int *pulse, int n, bool truncated) {
         code = (code << 1) | one;
     }
     unsigned checksum_xor = (code ^ (code >> 4) ^ (code >> 8)) & 15;
-    if (raw_timing && (checksum_xor == 0x5 || checksum_xor == 0x8 || checksum_xor == 0x9))
+    if (raw_timing && (checksum_xor == 0x5 || checksum_xor == 0x8 || checksum_xor == 0x9 ||
+                       checksum_xor == 0xa))
         return (Decode){RAW32,code,bits,unit};
     // A RAW32-like frame with bad checksum remains available as unknown.
     if (raw_timing || !sync_low || !near_pulse(sync_low,31*unit,9*unit))

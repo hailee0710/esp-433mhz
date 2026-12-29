@@ -22,8 +22,11 @@ static int64_t deadline,first_at;
 static uint32_t candidate,pending_code;
 static const char *notice="Chọn nút để bắt đầu học.";
 static unsigned check(uint32_t code){return (code^(code>>4)^(code>>8))&15;}
+static bool key5(uint32_t code){return check(code)==0xA;}
 static bool same_key(uint32_t a,uint32_t b){
-    return a && b && (a>>8)==(b>>8) && check(a)==check(b);
+    if(!a || !b || check(a)!=check(b))return false;
+    // Checksum 0xA remotes encode 5 button bits (11..7) and a 3-bit counter.
+    return key5(a) ? (a>>7)==(b>>7) : (a>>8)==(b>>8);
 }
 static bool valid_profiles(const Profiles *p){
     if(p->magic!=MAGIC)return false;
@@ -35,7 +38,7 @@ static bool valid_profiles(const Profiles *p){
         for(int i=f*9;i<f*9+9;i++){
             uint32_t c=p->codes[i];
             if(!c)continue;
-            if(!(c>>12) || (check(c)!=5 && check(c)!=8 && check(c)!=9))return false;
+            if(!(c>>12) || (check(c)!=5 && check(c)!=8 && check(c)!=9 && check(c)!=10))return false;
             if(addr && addr!=(c>>12))return false;
             addr=c>>12;
             for(int j=0;j<i;j++){
@@ -94,6 +97,12 @@ static void observe_fan_code(uint32_t code,bool remote,int64_t now){
     }
 }
 static uint32_t next_code(uint32_t c,unsigned step){
+    if(key5(c)){
+        unsigned n1=(c>>4)&15;
+        unsigned counter=((n1&7)+step)&7;
+        n1=(n1&8)|counter;
+        return (c&0xffffff80u)|(n1<<4)|((check(c)^n1^((c>>8)&15))&15);
+    }
     unsigned counter=(((c>>4)&15)+step)&15;
     return (c&0xffffff00u)|(counter<<4)|((check(c)^counter^(c>>8))&15);
 }

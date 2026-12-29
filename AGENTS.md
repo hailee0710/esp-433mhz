@@ -1,11 +1,12 @@
-# AGENTS.md — esp-433mhz (Quạt thông minh Việt Phương)
+# AGENTS.md — esp-433mhz (Bộ điều khiển thông minh)
 
 Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích hợp Home Assistant (`vietphuong_fan`, phát hành qua HACS). Nhánh `port/esp32c3` chạy trên ESP32-C3 SuperMini (4 MB flash, không PSRAM); nhánh `community/1.0` là bản ESP32-S3 N16R8. Firmware dùng ESP-IDF 5.5.
 
 ## Layout
 
 - `device/` — firmware ESP-IDF
-  - `main/main.c` — Wi-Fi provisioning, HTTP server, NVS, nạp cấu hình quạt/công tắc
+  - `main/main.c` — Wi-Fi provisioning, HTTP server, NVS, nạp cấu hình quạt/công tắc; action layout thiết bị/nút động
+  - `main/layout.h` — mô hình `Devices`/`Buttons` lưu NVS (`layout`), action `adddev:/namedev:/deldev:/addbtn(fan):/namebtn:/delbtn:`, `/state` có thêm mảng `devices`
   - `main/capture.h` — ISR GDO2, hàng đợi edge, tách frame, ring buffer
   - `main/decode.h` — nhận dạng RAW32 / PT2262 / EV1527 / RC_Switch
   - `main/fan_state.h` — `Profiles` của quạt, học quạt, mã hóa lệnh quạt

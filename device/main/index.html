@@ -1,78 +1,529 @@
-<!doctype html><html lang="vi"><meta charset="UTF-8"><title>Quạt Việt Phương</title>
+<!doctype html><html lang="vi"><meta charset="UTF-8"><title>Bộ điều khiển thông minh</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-[hidden]{display:none!important}*{box-sizing:border-box}body{background:#eef5f2;color:#163934;font:16px/1.5 system-ui;max-width:680px;margin:auto;padding:18px}section,details{background:white;margin:14px 0;padding:18px;border-radius:18px}button,input,a{font:inherit;padding:10px;border:0;border-radius:10px}button,a{cursor:pointer;color:white;background:#096959;margin:3px 0;text-decoration:none;display:inline-block}input{width:100%;background:#edf4f3;margin:5px 0}button:disabled{opacity:.4;cursor:default}.row{display:grid;grid-template-columns:1fr 68px 80px;align-items:center;gap:6px;border-top:1px solid #eee;padding:5px 0}.row.swrow{grid-template-columns:1fr auto auto auto}.row.irrow{grid-template-columns:1fr auto auto auto auto}.irrow button,.swrow button{padding:8px 10px}.irrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#hint{position:sticky;top:4px;background:#173f3c;color:white;padding:12px;border-radius:14px}#hint button{background:#ffdb86;color:#24382f}h1,h2{margin:0}summary{font-weight:bold;cursor:pointer}#result{color:#ffdf89}small{display:block}
+[hidden]{display:none!important}*{box-sizing:border-box}
+body{background:#eef5f2;color:#163934;font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:auto;padding:18px}
+h1,h2,h3,p{margin:0}h1{font-size:24px;line-height:1.2}
+button,input,select,a{font:inherit;padding:9px 11px;border:0;border-radius:10px}
+button,a{cursor:pointer;color:#fff;background:#096959;margin:2px 0;text-decoration:none;display:inline-block}
+button.ghost{background:#e7f0ee;color:#163934;border:1px solid #c7dbd7}
+button.primary{background:#096959}
+button.danger{background:#fff0ec;color:#8b2c1a;border:1px solid #e5b9ae}
+button:disabled{opacity:.4;cursor:default}
+input,select{width:100%;background:#edf4f3;margin:4px 0;border:1px solid #d3e3df}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+header small{display:block;font-weight:700;letter-spacing:.08em;color:#58817a;font-size:11px}
+.status-pill{background:#dcece8;color:#24564e;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
+.tabs{display:flex;gap:6px;background:#dcebe7;padding:5px;border-radius:14px;margin:12px 0 16px}
+.tab{flex:1;background:transparent;color:#26534c;margin:0;font-weight:650;padding:9px 12px}
+.tab.active{background:#fff;color:#0c5e53;box-shadow:0 1px 3px #0002}
+.tab-panel{display:block}
+.card,section.panel,details{background:#fff;border-radius:18px;padding:16px;margin:12px 0;border:1px solid #e0ece9}
+details summary{font-weight:700;cursor:pointer}
+#hint{position:sticky;top:6px;z-index:2;background:#173f3c;color:#fff;padding:12px 14px;border-radius:14px;margin:10px 0}
+#hint .hint-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#hint button{margin:2px}
+#hint #save{background:#ffdb86;color:#24382f;font-weight:700}
+#hint #cancel{background:#3b5c58}
+#note{font-weight:600}
+#result{color:#ffdf89;min-height:20px;font-size:14px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0}
+.toolbar p{color:#52716b;font-size:14px;max-width:480px}
+.empty{color:#68837e;font-size:14px;padding:8px 2px}
+.device{background:#fff;border:1px solid #dce9e6;border-radius:18px;padding:14px;margin:12px 0}
+.dev-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dev-head h2{font-size:19px;overflow-wrap:anywhere}
+.dev-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
+.chip{background:#e5f1ee;color:#256158;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:650}
+.fan-state{background:#fff5df;color:#7b5316;border-radius:999px;padding:3px 9px;font-size:12px}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.buttons{margin-top:12px}
+.btn-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border-top:1px solid #edf3f1;padding:8px 0}
+.btn-main{min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn-name{font-weight:600;overflow-wrap:anywhere;min-width:0}
+.badge{font-size:12px;border-radius:999px;padding:2px 8px;font-weight:650;white-space:nowrap}
+.badge.learned{background:#e2f3e8;color:#17613d}
+.badge.off{background:#edf2f1;color:#68807b}
+.badge.learning{background:#fff0c9;color:#7c5210}
+.badge.pending{background:#ffe0d2;color:#8a3a20}
+.row-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.row-actions button{padding:7px 9px;font-size:13px}
+.dev-foot{margin-top:8px}
+.inline-form{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.inline-form input,.inline-form select{flex:1 1 160px;width:auto}
+.form-card{background:#fff;border:1px solid #dce9e6;border-radius:18px;padding:14px;margin:12px 0}
+.form-card form{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.form-card input,.form-card select{flex:1 1 170px;width:auto}
+.small{font-size:13px;color:#5b7771}
+#info{font-size:14px;color:#486761;margin-bottom:8px}
+#tab-settings details{margin:10px 0}
+#tab-settings details > *:not(summary){margin-top:8px}
+#tab-settings input{max-width:420px}
+#backup-link{display:inline-block}
+.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:8px}
+.status-grid div{background:#f1f7f5;border-radius:10px;padding:9px}
+.status-grid small{display:block;color:#67827d;font-size:12px}
+.status-grid b{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:520px){
+  body{padding:12px}
+  .btn-row{grid-template-columns:1fr}
+  .row-actions{justify-content:flex-start}
+  .actions{width:100%}
+}
 </style>
-<small>VIỆT PHƯƠNG · COMMUNITY</small><h1>Quạt thông minh</h1>
-<p id="info">Đang kiểm tra ESP…</p>
-<details><summary>Kết nối Wi-Fi 2,4 GHz</summary><input id="ssid" placeholder="Tên Wi-Fi"><input id="pass" type="password" placeholder="Mật khẩu"><button onclick="send('wifi\n'+el('ssid').value+'\n'+el('pass').value)">Kết nối</button><p>Ghi lại IP mới để thêm vào Home Assistant.</p></details>
-<div id="hint"><div id="note"></div><div id="result" role="status"></div><button hidden id="save" onclick="saveCurrent()">Lưu nút</button> <button hidden id="cancel" onclick="send('cancel')">Hủy</button></div>
-<p>Chọn Học, bấm nút tương ứng trên remote rồi xác nhận. Mỗi quạt dùng một remote riêng. Chờ 5 giây giữa hai lần gửi.</p>
-<div id="fans"></div>
-<section><h2>Công tắc đèn 433 MHz</h2><p>Học nút từ remote công tắc EV1527 hoặc PT2262. Bấm nút hai lần rồi chọn Lưu.</p><div id="switches"></div></section>
-<section><h2>Điều khiển hồng ngoại</h2><p>Nối module IR 360°: SND → GPIO 1, REC → GPIO 2 (phải ở mức cao khi reset), VCC → 3V3, GND → GND. Chọn Học, bấm một lần rồi buông nút trên remote IR trong 15 giây, thử Gửi rồi Lưu. Học tối đa 32 lệnh, tên tối đa 32 byte UTF-8. Bấm một lần rồi buông ra: hai lần bấm cách nhau dưới 200 ms sẽ bị ghi chung thành một lệnh và phát hai lần.</p><div id="irs"></div></section>
-<details><summary>Sao lưu và khôi phục</summary><p>Chỉ lưu tên và mã điều khiển của cả hai quạt. Giữ tệp này riêng tư.</p><a href="/backup" download>Tải bản sao</a><input id="file" type="file" accept=".vpf"><button onclick="upload('file','restore')">Khôi phục hai quạt</button></details>
-<details><summary>Đổi mật khẩu ESP</summary><p>Mật khẩu mới dùng chung cho Wi-Fi VP-Fan-Setup và web admin. Kết nối lại và cập nhật mật khẩu trên HA sau khi đổi.</p><input id="pw" type="password" placeholder="16 chữ hoặc số"><button onclick="if(confirm('Đổi mật khẩu?'))send('password:'+el('pw').value)">Đổi mật khẩu</button></details>
-<details><summary>Cập nhật Community qua OTA</summary><p>Chọn community-ota.bin. Giữ nguồn trong khi nạp, tải lại trang khi ESP khởi động xong.</p><input id="ota" type="file" accept=".bin"><button onclick="upload('ota','ota')">Cập nhật</button></details>
+<header>
+  <div><small>SMART CONTROLLER</small><h1>Bộ điều khiển</h1></div>
+  <span id="head-status" class="status-pill">Đang kiểm tra…</span>
+</header>
+<nav class="tabs" role="tablist" aria-label="Các mục">
+  <button class="tab active" id="tab-btn-devices" role="tab" aria-controls="tab-devices" aria-selected="true" data-tab="devices">Thiết bị</button>
+  <button class="tab" id="tab-btn-settings" role="tab" aria-controls="tab-settings" aria-selected="false" data-tab="settings">Cài đặt</button>
+</nav>
+<div id="tab-devices" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-devices">
+  <div id="hint">
+    <div id="note"></div>
+    <div id="result" role="status" aria-live="polite"></div>
+    <div class="hint-row">
+      <span class="small" id="hint-tip">Chọn thiết bị rồi thêm nút hoặc học lệnh từ remote.</span>
+      <span><button id="save" hidden onclick="saveCurrent()">Lưu nút</button> <button id="cancel" hidden onclick="send('cancel','Đã hủy.')">Hủy</button></span>
+    </div>
+  </div>
+  <div class="toolbar">
+    <p>Mỗi thiết bị chứa các nút riêng. Nhấn “+ Thêm thiết bị” để tạo, rồi thêm nút và học từ remote.</p>
+    <button id="add-device" class="primary" onclick="openAddDevice()">+ Thêm thiết bị</button>
+  </div>
+  <div id="device-form" class="form-card" hidden>
+    <h3>Thêm thiết bị</h3>
+    <form id="add-device-form">
+      <select id="dev-type" aria-label="Loại điều khiển">
+        <option value="fan">Quạt 433 MHz</option>
+        <option value="switch">Công tắc 433 MHz</option>
+        <option value="ir">Hồng ngoại</option>
+      </select>
+      <input id="dev-name" placeholder="Tên thiết bị" maxlength="64" autocomplete="off">
+      <button class="primary" type="submit">Tạo</button>
+      <button class="ghost" type="button" onclick="closeAddDevice()">Hủy</button>
+    </form>
+    <p class="small">Tối đa 2 thiết bị quạt, 8 nút công tắc 433 MHz và 32 lệnh hồng ngoại. Tên tối đa 32 byte UTF-8.</p>
+  </div>
+  <p id="empty" class="empty">Đang tải…</p>
+  <div id="devices"></div>
+</div>
+<div id="tab-settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+  <div class="card">
+    <h2>Trạng thái</h2>
+    <div class="status-grid">
+      <div><small>Phiên bản</small><b id="st-version">—</b></div>
+      <div><small>Địa chỉ IP</small><b id="st-ip">—</b></div>
+      <div><small>433 MHz</small><b id="st-rf">—</b></div>
+      <div><small>Hồng ngoại</small><b id="st-ir">—</b></div>
+    </div>
+  </div>
+  <details>
+    <summary>Kết nối Wi-Fi 2,4 GHz</summary>
+    <input id="ssid" placeholder="Tên Wi-Fi" autocomplete="off">
+    <input id="pass" type="password" placeholder="Mật khẩu" autocomplete="new-password">
+    <button onclick="connectWifi()">Kết nối</button>
+    <p class="small">Sau khi kết nối, ghi lại IP mới của thiết bị để thêm vào Home Assistant.</p>
+  </details>
+  <details>
+    <summary>Đổi mật khẩu</summary>
+    <p class="small">Mật khẩu mới dùng chung cho điểm truy cập Wi-Fi cấu hình và trang quản trị. Cập nhật lại mật khẩu trong Home Assistant sau khi đổi.</p>
+    <input id="pw" type="password" placeholder="16 chữ hoặc số" autocomplete="new-password">
+    <button onclick="changePassword()">Đổi mật khẩu</button>
+  </details>
+  <details>
+    <summary>Sao lưu và khôi phục</summary>
+    <p class="small">Tệp sao lưu chứa thiết bị, nút, mã quạt, công tắc 433 MHz và lệnh hồng ngoại. Không chứa Wi-Fi hay mật khẩu; giữ tệp riêng tư.</p>
+    <a id="backup-link" href="/backup" download>Tải bản sao</a>
+    <input id="restore-file" type="file" accept=".vpf">
+    <button onclick="uploadFile('restore-file','restore','Đã khôi phục.')">Khôi phục bản sao</button>
+  </details>
+  <details>
+    <summary>Cập nhật firmware (OTA)</summary>
+    <p class="small">Chọn tệp OTA dành riêng cho mạch này. Giữ nguồn trong khi nạp và tải lại trang khi thiết bị khởi động xong.</p>
+    <input id="ota-file" type="file" accept=".bin">
+    <button onclick="uploadFile('ota-file','ota','Đã nạp, chờ khởi động lại')">Cập nhật</button>
+  </details>
+  <div class="card">
+    <p class="small" id="info">Đang kiểm tra thiết bị…</p>
+  </div>
+</div>
 <script>
-const el=id=>document.getElementById(id), labels=['Tắt quạt','Số 1','Số 2','Số 3','Số 4','Số 5','Số 6','Tắt tất cả','Đảo đèn'];
-let busy=false,state,swRows=0,irRows=0;const IR_SLOTS=32;
-for(let f=0;f<2;f++){
- el('fans').insertAdjacentHTML('beforeend',`<section><h2 id="title${f}"></h2><small id="speed${f}"></small><button onclick="renameFan(${f})">Đặt tên</button> <button style="background:#964333" onclick="if(confirm('Xóa toàn bộ nút của quạt này?'))send('clear_${f}')">Xóa nút đã học</button>${labels.map((label,k)=>{let i=f*9+k;return `<div class="row"><span>${label}</span><button id="l${i}" onclick="send('learn_${i}')">Học</button><button disabled id="t${i}" onclick="send('tx_${i}')">Gửi</button></div>`}).join('')}</section>`)
+const el=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TYPE_LABELS={fan:'Quạt 433 MHz',switch:'Công tắc 433 MHz',ir:'Hồng ngoại'};
+const FAN_LABELS=['Tắt quạt','Số 1','Số 2','Số 3','Số 4','Số 5','Số 6','Tắt tất cả','Đảo đèn'];
+let state=null,busy=false,result='',layoutKey='';
+let ui={tab:'devices',addingDevice:false,addingButton:0};
+
+function cleanName(value){
+  if(value===null||value===undefined)return null;
+  const v=String(value).trim();
+  if(!v){alert('Nhập tên.');return null;}
+  if(/["\\]/.test(v)||/[\x00-\x1f\x7f]/.test(v)){alert('Tên không được chứa dấu ngoặc kép, gạch chéo ngược hoặc ký tự điều khiển.');return null;}
+  if(new TextEncoder().encode(v).length>32){alert('Tên tối đa 32 byte UTF-8.');return null;}
+  return v;
 }
-function renderSwitches(n){
- while(swRows<n){const j=swRows++;el('switches').insertAdjacentHTML('beforeend',`<div class="row swrow"><span>Công tắc ${j+1}</span><button id="sl${j}" onclick="send('learnsw_${j}')">Học</button><button disabled id="st${j}" onclick="send('txsw_${j}')">Gửi</button><button id="sx${j}" style="background:#964333" onclick="if(confirm('Xóa nút này?'))send('cleansw_${j}')">Xóa</button></div>`)}
+function activeGlobal(s){
+  return !!(s&&((s.learning??-1)>=0||(s.pending??-1)>=0||(s.sw_learning??-1)>=0||(s.sw_pending??-1)>=0||(s.ir_learning??-1)>=0||(s.ir_pending??-1)>=0));
 }
-function renderIr(){
- if(irRows)return;
- irRows=IR_SLOTS;
- for(let j=0;j<IR_SLOTS;j++)
-  el('irs').insertAdjacentHTML('beforeend',`<div class="row irrow"><span id="in${j}"></span><button id="il${j}" onclick="send('learnir_${j}')">Học</button><button disabled id="it${j}" onclick="send('txir_${j}')">Gửi</button><button disabled id="ix${j}" style="background:#964333" onclick="if(confirm('Xóa lệnh IR này?'))send('clearir_${j}')">Xóa</button><button id="irn${j}" onclick="renameIr(${j})">Tên</button></div>`)
+function findDev(id){return (state&&state.devices||[]).find(d=>d.id===id);}
+function findBtn(id){
+  for(const d of (state&&state.devices||[]))for(const b of (d.buttons||[]))if(b.id===id)return {dev:d,btn:b};
+  return null;
 }
-function renameFan(f){const s=prompt('Tên quạt',state.names[f]);if(s)send('name'+f+':'+s)}
-function renameIr(j){const names=(state&&state.ir_names)||[];const s=prompt('Tên lệnh IR',names[j]||'');if(s)send('nameir'+j+':'+s)}
-function saveCurrent(){
- if(!state)return;
- send(state.ir_pending>=0?'saveir':state.sw_pending>=0?'savesw':'save');
+function findBtnBySlot(type,slot){
+  for(const d of (state&&state.devices||[]))if(d.type===type)
+    for(const b of (d.buttons||[]))if(b.slot===slot)return {dev:d,btn:b};
+  return null;
 }
-function upload(id,path){const file=el(id).files[0];if(file&&confirm('Ghi dữ liệu từ '+file.name+'?'))send(file,path)}
-async function send(body,path='action'){
- if(busy)return;busy=true;el('result').textContent='Đang xử lý…';
- try{let r=await fetch('/'+path,{method:'POST',headers:{'X-Fan':'1'},body});let s=await r.text();const b=String(body);
-  el('result').textContent=!r.ok?s:path==='ota'?'Đã nạp, chờ khởi động lại':b.startsWith('txir_')?'Đã phát hồng ngoại':b.startsWith('tx')?'Đã phát RF · chưa xác nhận':'Đã nhận yêu cầu'}
- catch{el('result').textContent='Kiểm tra kết nối rồi tải lại trang.'}
- finally{busy=false;refresh()}
+function fanLabel(v){
+  if(v<0)return 'Chưa biết';
+  if(v===0)return 'Tắt';
+  return 'Số '+v;
+}
+
+function openAddDevice(){
+  ui.addingDevice=true;
+  el('device-form').hidden=false;
+  el('add-device').hidden=true;
+  el('dev-name').focus();
+}
+function closeAddDevice(){
+  ui.addingDevice=false;
+  el('device-form').hidden=true;
+  el('add-device').hidden=false;
+  el('add-device-form').reset();
+}
+function openAddButton(devId){
+  ui.addingButton=devId;
+  renderDevices();
+  updateStates();
+  const form=document.querySelector(`form[data-form="add-button"][data-device="${devId}"]`);
+  if(form){
+    const input=form.querySelector('input[name="name"]');
+    if(input)input.focus();
+  }
+}
+function closeAddButton(){
+  ui.addingButton=0;
+  renderDevices();
+  updateStates();
+}
+function syncRoleName(select){
+  const form=select.closest('form');
+  if(!form)return;
+  const input=form.querySelector('input[name="name"]');
+  if(input)input.value=FAN_LABELS[Number(select.value)]||'';
+}
+
+function renderDevices(){
+  const s=state||{};
+  const devs=s.devices||[];
+  el('empty').hidden=devs.length>0;
+  el('empty').textContent=state?'Chưa có thiết bị nào. Nhấn “+ Thêm thiết bị” để bắt đầu.':'Đang tải…';
+  if(!devs.length){el('devices').innerHTML='';return;}
+  const usedSwitch=devs.reduce((n,d)=>n+(d.type==='switch'?(d.buttons||[]).length:0),0);
+  const usedIr=devs.reduce((n,d)=>n+(d.type==='ir'?(d.buttons||[]).length:0),0);
+  el('devices').innerHTML=devs.map(d=>{
+    const buttons=(d.buttons||[]).slice();
+    const cap=d.type==='fan'?9:(d.type==='switch'?usedSwitch<8:usedIr<32);
+    const canAdd=d.type==='fan'?buttons.length<9:cap;
+    let rows=buttons.length?buttons.map(b=>renderButtonRow(d,b)).join(''):'<p class="empty small">Chưa có nút nào.</p>';
+    let form=ui.addingButton===d.id?renderAddButtonForm(d):'';
+    const fanState=d.type==='fan'?`<span class="fan-state" data-fan-status="${d.fan}">Chưa có trạng thái</span>`:'';
+    return `<article class="device" data-device="${d.id}">
+      <div class="dev-head">
+        <div><h2>${esc(d.name)}</h2><div class="dev-meta"><span class="chip">${esc(TYPE_LABELS[d.type]||d.type)}</span>${fanState}</div></div>
+        <div class="actions">
+          <button class="ghost" data-action="rename-dev" data-device="${d.id}">Đổi tên</button>
+          <button class="danger" data-action="delete-dev" data-device="${d.id}">Xóa</button>
+        </div>
+      </div>
+      <div class="buttons">${rows}</div>
+      <div class="dev-foot">
+        ${canAdd?`<button class="ghost" data-action="open-add-button" data-device="${d.id}">+ Thêm nút</button>`:''}
+        ${form}
+      </div>
+    </article>`;
+  }).join('');
+}
+function renderButtonRow(d,b){
+  return `<div class="btn-row" data-button="${b.id}">
+    <div class="btn-main"><span class="btn-name">${esc(b.name)}</span><span class="badge off" data-badge>Chưa học</span></div>
+    <div class="row-actions">
+      <button class="ghost" data-action="learn" data-button="${b.id}">Học</button>
+      <button class="ghost" data-action="send" data-button="${b.id}">Gửi</button>
+      <button class="ghost" data-action="rename-btn" data-button="${b.id}">Tên</button>
+      <button class="danger" data-action="delete-btn" data-button="${b.id}">Xóa</button>
+    </div>
+  </div>`;
+}
+function renderAddButtonForm(d){
+  if(d.type==='fan'){
+    const used=new Set((d.buttons||[]).map(b=>b.role));
+    const roles=[];
+    for(let r=0;r<9;r++)if(!used.has(r))roles.push(r);
+    if(!roles.length)return '<p class="small">Thiết bị đã có đủ 9 nút.</p>';
+    const opts=roles.map(r=>`<option value="${r}">${esc(FAN_LABELS[r])}</option>`).join('');
+    return `<form class="inline-form" data-form="add-button" data-device="${d.id}">
+      <select name="role" aria-label="Chức năng" onchange="syncRoleName(this)">${opts}</select>
+      <input name="name" maxlength="64" placeholder="Tên nút" value="${esc(FAN_LABELS[roles[0]])}" autocomplete="off">
+      <button class="primary" type="submit">Thêm</button>
+      <button class="ghost" type="button" data-action="cancel-add-button">Hủy</button>
+    </form>`;
+  }
+  return `<form class="inline-form" data-form="add-button" data-device="${d.id}">
+    <input name="name" maxlength="64" placeholder="Tên nút" autocomplete="off">
+    <button class="primary" type="submit">Thêm</button>
+    <button class="ghost" type="button" data-action="cancel-add-button">Hủy</button>
+  </form>`;
+}
+
+function layoutSignature(s){
+  return JSON.stringify((s&&s.devices||[]).map(d=>[d.id,d.name,d.type,d.fan??0,(d.buttons||[]).map(b=>[b.id,b.name,b.slot,b.role??-1])]));
+}
+
+async function send(body,okMessage){
+  if(busy)return false;
+  busy=true;result='Đang xử lý…';updateHint();
+  let ok=false;
+  try{
+    const r=await fetch('/action',{method:'POST',headers:{'X-Fan':'1'},body});
+    const text=await r.text();
+    if(r.ok){ok=true;result=typeof okMessage==='function'?okMessage():okMessage||'Đã gửi.';}
+    else result=text||'Thao tác thất bại.';
+  }catch{result='Kiểm tra kết nối rồi thử lại.';}
+  finally{busy=false;await refresh();}
+  return ok;
 }
 async function refresh(){
- if(busy)return;
- try{let r=await fetch('/state');if(!r.ok)throw Error();const s=await r.json();state=s;
- el('info').textContent=s.version+' · '+(s.listening?'RF sẵn sàng':'Kiểm tra CC1101')+' · '+(s.ir_ready?'IR sẵn sàng':'IR thu lỗi')+' · IP '+s.ip;
- const fi=Math.max(s.pending??-1,s.learning??-1),si=Math.max(s.sw_pending??-1,s.sw_learning??-1),iri=Math.max(s.ir_pending??-1,s.ir_learning??-1),i=Math.max(fi,si,iri);
- const irNames=Array.isArray(s.ir_names)?s.ir_names:[];
- el('note').textContent=(fi>=0?s.names[Math.floor(fi/9)]+' · '+labels[fi%9]+' — ':si>=0?'Công tắc '+(si+1)+' — ':iri>=0?(irNames[iri]||('Lệnh '+(iri+1)))+' — ':'')+s.notice;
- el('save').hidden=(s.pending??-1)<0&&(s.sw_pending??-1)<0&&(s.ir_pending??-1)<0;
- el('save').textContent=(s.ir_pending??-1)>=0?'Lưu lệnh':'Lưu nút';
- el('cancel').hidden=i<0;
- for(let f=0;f<2;f++){
- el('title'+f).textContent=s.names[f];
- let v=s['fan'+(f+1)+'_speed'],q=s['fan'+(f+1)+'_requested_speed'];
- el('speed'+f).textContent=v>=0?'Remote · '+labels[v]:q>=0?'Đã gửi · '+labels[q]:'Chưa có trạng thái';
- }
- renderSwitches(s.sw_count||0);
- for(let j=0;j<18;j++){const has=!!(s.mask&(1<<j));el('l'+j).textContent=has?'Học lại':'Học';el('l'+j).disabled=i>=0||!s.listening;el('t'+j).disabled=!has||i>=0||!s.listening}
- for(let j=0;j<swRows;j++){const has=!!((s.sw_mask||0)&(1<<j));el('sl'+j).textContent=has?'Học lại':'Học';el('sl'+j).disabled=i>=0||!s.listening;el('st'+j).disabled=!has||i>=0||!s.listening;el('sx'+j).disabled=i>=0}
- renderIr();
- const irMask=s.ir_mask||0;
- for(let j=0;j<IR_SLOTS;j++){
-  const has=!!(irMask&(1<<j)),thisPending=(s.ir_pending??-1)===j;
-  el('in'+j).textContent=irNames[j]||('Lệnh '+(j+1));
-  el('il'+j).textContent=has?'Học lại':'Học';
-  el('il'+j).disabled=i>=0||!s.ir_ready;
-  el('it'+j).disabled=!(has||thisPending)||(i>=0&&!thisPending);
-  el('ix'+j).disabled=(i>=0&&!thisPending)||!(has||thisPending);
-  el('irn'+j).disabled=i>=0||!has;
- }
- }catch{el('info').textContent='Mất kết nối ESP';document.querySelectorAll('.row button').forEach(b=>b.disabled=true)}
+  if(busy)return;
+  try{
+    const r=await fetch('/state');
+    if(!r.ok)throw Error();
+    state=await r.json();
+    const key=layoutSignature(state);
+    if(key!==layoutKey){layoutKey=key;renderDevices();}
+    updateStates();
+    updateSettings();
+    updateHint();
+  }catch{
+    el('head-status').textContent='Mất kết nối';
+    el('info').textContent='Mất kết nối thiết bị.';
+    document.querySelectorAll('#devices button').forEach(b=>b.disabled=true);
+  }
 }
-renderIr();refresh();setInterval(refresh,1400)
+
+function updateStates(){
+  if(!state)return;
+  const active=activeGlobal(state);
+  const blocked=busy||active;
+  for(const row of document.querySelectorAll('.btn-row')){
+    const sid=Number(row.closest('.device').dataset.device);
+    const bid=Number(row.dataset.button);
+    const d=findDev(sid),b=d&&(d.buttons||[]).find(x=>x.id===bid);
+    if(!d||!b)continue;
+    const learned=!!b.learned;
+    let isLearning=false,isPending=false;
+    if(d.type==='fan'){isLearning=state.learning===b.slot;isPending=state.pending===b.slot;}
+    else if(d.type==='switch'){isLearning=state.sw_learning===b.slot;isPending=state.sw_pending===b.slot;}
+    else{isLearning=state.ir_learning===b.slot;isPending=state.ir_pending===b.slot;}
+    const badge=row.querySelector('[data-badge]');
+    if(badge){
+      badge.textContent=isLearning?'Đang học':isPending?'Chờ lưu':learned?'Đã học':'Chưa học';
+      badge.className='badge '+(isLearning?'learning':isPending?'pending':learned?'learned':'off');
+    }
+    const learnBtn=row.querySelector('[data-action="learn"]');
+    const sendBtn=row.querySelector('[data-action="send"]');
+    const renameBtn=row.querySelector('[data-action="rename-btn"]');
+    const deleteBtn=row.querySelector('[data-action="delete-btn"]');
+    const radioReady=d.type==='ir'?!!state.ir_ready:!!state.listening;
+    if(learnBtn){
+      learnBtn.textContent=isLearning?'Đang học…':isPending?'Chờ lưu':learned?'Học lại':'Học';
+      learnBtn.disabled=blocked||!radioReady;
+    }
+    if(sendBtn){
+      const testPending=d.type==='ir'&&state.ir_pending===b.slot;
+      const canSend=learned||testPending;
+      const radioOk=d.type==='ir'?true:!!state.listening;
+      let dis=busy||!canSend||!radioOk;
+      if(active&&!testPending)dis=true;
+      sendBtn.disabled=dis;
+    }
+    if(renameBtn)renameBtn.disabled=blocked;
+    if(deleteBtn)deleteBtn.disabled=blocked;
+  }
+  for(const card of document.querySelectorAll('.device')){
+    const d=findDev(Number(card.dataset.device));
+    if(!d)continue;
+    card.querySelectorAll('[data-action="rename-dev"],[data-action="delete-dev"],[data-action="open-add-button"],[data-action="cancel-add-button"]').forEach(b=>b.disabled=blocked);
+    card.querySelectorAll('form[data-form="add-button"] button').forEach(b=>b.disabled=blocked);
+    if(d.type==='fan'){
+      const fs=card.querySelector('[data-fan-status]');
+      if(fs){
+        const v=Number(state['fan'+(d.fan+1)+'_speed']);
+        const q=Number(state['fan'+(d.fan+1)+'_requested_speed']);
+        fs.textContent=v>=0?('Remote · '+fanLabel(v)):q>=0?('Đã gửi · '+fanLabel(q)):'Chưa có trạng thái';
+      }
+    }
+  }
+  const addBtn=el('add-device');
+  if(addBtn)addBtn.disabled=blocked;
+}
+function activeDescription(){
+  if(!state)return '';
+  const groups=[['fan',state.learning,state.pending],['switch',state.sw_learning,state.sw_pending],['ir',state.ir_learning,state.ir_pending]];
+  for(const [type,learning,pending] of groups){
+    const isPending=(pending??-1)>=0;
+    const slot=isPending?pending:learning;
+    if((slot??-1)<0)continue;
+    const found=findBtnBySlot(type,slot);
+    const label=found?`${found.dev.name} · ${found.btn.name}`:`Nút ${slot+1}`;
+    return `${label} — ${isPending?'chờ lưu':'đang học'}`;
+  }
+  return '';
+}
+function updateHint(){
+  if(!state)return;
+  const info=activeDescription();
+  const notice=state.notice||'';
+  el('note').textContent=info?(notice?`${info} — ${notice}`:info):notice;
+  el('result').textContent=result;
+  const hasPending=(state.pending??-1)>=0||(state.sw_pending??-1)>=0||(state.ir_pending??-1)>=0;
+  const active=(state.learning??-1)>=0||hasPending||(state.sw_learning??-1)>=0||(state.ir_learning??-1)>=0;
+  el('save').hidden=!hasPending;
+  el('save').textContent=(state.ir_pending??-1)>=0?'Lưu lệnh':'Lưu nút';
+  el('cancel').hidden=!active;
+}
+function updateSettings(){
+  if(!state)return;
+  el('head-status').textContent=(state.listening?'RF sẵn sàng':'RF chưa sẵn sàng')+' · '+(state.ir_ready?'IR sẵn sàng':'IR lỗi');
+  el('st-version').textContent=state.version||'—';
+  el('st-ip').textContent=state.ip||'—';
+  el('st-rf').textContent=state.listening?'Sẵn sàng':'Chưa sẵn sàng';
+  el('st-ir').textContent=state.ir_ready?'Sẵn sàng':'Thu lỗi';
+  el('info').textContent=(state.version||'')+' · '+(state.listening?'RF sẵn sàng':'Kiểm tra CC1101')+' · '+(state.ir_ready?'IR sẵn sàng':'IR thu lỗi')+' · IP '+(state.ip||'—');
+}
+
+async function saveCurrent(){
+  if(!state)return;
+  const cmd=(state.ir_pending??-1)>=0?'saveir':(state.sw_pending??-1)>=0?'savesw':'save';
+  await send(cmd,'Đã lưu.');
+}
+async function connectWifi(){
+  const ssid=el('ssid').value.trim(),pass=el('pass').value;
+  if(!ssid){alert('Nhập tên Wi-Fi.');return;}
+  await send('wifi\n'+ssid+'\n'+pass,'Đã lưu Wi-Fi.');
+}
+async function changePassword(){
+  const pw=el('pw').value.trim();
+  if(!/^[A-Za-z0-9]{16}$/.test(pw)){alert('Mật khẩu gồm đúng 16 chữ hoặc số.');return;}
+  if(!confirm('Đổi mật khẩu?'))return;
+  const ok=await send('password:'+pw,'Đã đổi mật khẩu.');
+  if(ok)el('pw').value='';
+}
+async function uploadFile(inputId,path,okMessage){
+  if(busy)return;
+  const file=el(inputId).files[0];
+  if(!file){alert('Chọn tệp trước.');return;}
+  if(!confirm('Ghi dữ liệu từ '+file.name+'?'))return;
+  busy=true;result='Đang tải lên…';updateHint();
+  try{
+    const r=await fetch('/'+path,{method:'POST',headers:{'X-Fan':'1'},body:file});
+    const text=await r.text();
+    result=r.ok?okMessage:(text||'Thao tác thất bại.');
+  }catch{result='Kiểm tra kết nối rồi thử lại.';}
+  finally{
+    busy=false;
+    if(path==='ota'){updateHint();}
+    else{el(inputId).value='';await refresh();}
+  }
+}
+
+el('devices').addEventListener('click',async event=>{
+  const target=event.target.closest('button[data-action]');
+  if(!target||target.disabled)return;
+  const action=target.dataset.action;
+  if(action==='open-add-button'){openAddButton(Number(target.dataset.device));return;}
+  if(action==='cancel-add-button'){closeAddButton();return;}
+  if(action==='rename-dev'){
+    const d=findDev(Number(target.dataset.device));if(!d)return;
+    const name=cleanName(prompt('Tên thiết bị',d.name));if(!name)return;
+    await send(`namedev:${d.id}:${name}`,'Đã đổi tên thiết bị.');
+    return;
+  }
+  if(action==='delete-dev'){
+    const d=findDev(Number(target.dataset.device));if(!d)return;
+    if(!confirm(`Xóa thiết bị “${d.name}” và toàn bộ nút của nó?`))return;
+    await send(`deldev:${d.id}`,'Đã xóa thiết bị.');
+    return;
+  }
+  const found=findBtn(Number(target.dataset.button));if(!found)return;
+  const {dev:d,btn:b}=found;
+  if(action==='rename-btn'){
+    const name=cleanName(prompt('Tên nút',b.name));if(!name)return;
+    await send(`namebtn:${b.id}:${name}`,'Đã đổi tên nút.');
+    return;
+  }
+  if(action==='delete-btn'){
+    if(!confirm(`Xóa nút “${b.name}”?`))return;
+    await send(`delbtn:${b.id}`,'Đã xóa nút.');
+    return;
+  }
+  if(action==='learn'){
+    const cmd=d.type==='fan'?`learn_${b.slot}`:d.type==='switch'?`learnsw_${b.slot}`:`learnir_${b.slot}`;
+    await send(cmd,'Đã bắt đầu học.');
+    return;
+  }
+  if(action==='send'){
+    const cmd=d.type==='fan'?`tx_${b.slot}`:d.type==='switch'?`txsw_${b.slot}`:`txir_${b.slot}`;
+    const okMsg=d.type==='ir'?'Đã phát hồng ngoại':'Đã phát RF · chưa xác nhận';
+    await send(cmd,okMsg);
+  }
+});
+el('devices').addEventListener('submit',async event=>{
+  const form=event.target.closest('form[data-form="add-button"]');
+  if(!form)return;
+  event.preventDefault();
+  event.stopPropagation();
+  const devId=Number(form.dataset.device);
+  const d=findDev(devId);if(!d)return;
+  const name=cleanName(form.elements.name.value);if(!name)return;
+  let cmd;
+  if(d.type==='fan'){
+    const role=Number(form.elements.role.value);
+    if(!Number.isInteger(role)||role<0||role>8)return;
+    cmd=`addbtnfan:${devId}:${role}:${name}`;
+  }else{
+    cmd=`addbtn:${devId}:${name}`;
+  }
+  const ok=await send(cmd,'Đã thêm nút.');
+  if(ok){ui.addingButton=0;renderDevices();updateStates();}
+});
+el('add-device-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const type=el('dev-type').value;
+  const name=cleanName(el('dev-name').value);
+  if(!name)return;
+  const ok=await send(`adddev:${type}:${name}`,'Đã thêm thiết bị.');
+  if(ok)closeAddDevice();
+});
+el('tab-btn-devices').onclick=()=>showTab('devices');
+el('tab-btn-settings').onclick=()=>showTab('settings');
+function showTab(tab){
+  ui.tab=tab;
+  for(const t of ['devices','settings']){
+    const on=t===tab;
+    el('tab-'+t).hidden=!on;
+    const b=el('tab-btn-'+t);
+    b.classList.toggle('active',on);
+    b.setAttribute('aria-selected',String(on));
+  }
+  if(tab==='devices')updateStates();
+}
+renderDevices();
+refresh();
+setInterval(refresh,1400);
 </script></html>

@@ -2,12 +2,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
-#include "fan_state.h"
+#include "layout.h"
 
-#define IR_SLOTS 32
 #define IR_MAX_PULSES 1024
-#define IR_NAME_LEN 33  // 32 UTF-8 bytes + NUL
-#define IR_MAGIC 0x49524631u  // "IRF1"
 #define IR_MIN_PULSES 6
 #define IR_MIN_TOTAL_US 1000
 #define IR_MIN_PULSE_US 100
@@ -20,41 +17,13 @@
 
 typedef struct {
     uint16_t n;
-    uint8_t used;
-    char name[IR_NAME_LEN];
-} IrSlotInfo;
-
-typedef struct {
-    uint32_t magic;
-    IrSlotInfo slots[IR_SLOTS];
-} IrSlots;
-
-typedef struct {
-    uint16_t n;
     uint32_t us[IR_MAX_PULSES];
 } IrFrame;
 
-static IrSlots ir_slots = {.magic=IR_MAGIC};
 static IrFrame ir_frame;
-static int ir_learning=-1, ir_pending=-1;
+static int ir_learning=-1, ir_pending=-1;  // button id
 static int64_t ir_deadline;
 
-static bool valid_ir_name(const char *s){
-    size_t len=strlen(s);
-    if(len>=IR_NAME_LEN)return false;
-    for(;*s;s++){
-        unsigned char c=(unsigned char)*s;
-        if(c<32 || c==127 || c=='"' || c=='\\')return false;
-    }
-    return true;
-}
-static bool set_ir_name(IrSlots *s,int slot,const char *name){
-    if(slot<0 || slot>=IR_SLOTS || !s->slots[slot].used || !name[0] ||
-       !valid_ir_name(name))return false;
-    memset(s->slots[slot].name,0,IR_NAME_LEN);
-    strncpy(s->slots[slot].name,name,IR_NAME_LEN-1);
-    return true;
-}
 static bool valid_ir_frame(const IrFrame *f){
     if(f->n<IR_MIN_PULSES || f->n>IR_MAX_PULSES)return false;
     uint32_t total=0;
@@ -65,29 +34,14 @@ static bool valid_ir_frame(const IrFrame *f){
     }
     return total>=IR_MIN_TOTAL_US;
 }
-static bool valid_ir_slots(const IrSlots *s){
-    if(s->magic!=IR_MAGIC)return false;
-    for(int i=0;i<IR_SLOTS;i++){
-        const IrSlotInfo *slot=&s->slots[i];
-        if(!slot->used)continue;
-        if(slot->n<IR_MIN_PULSES || slot->n>IR_MAX_PULSES)return false;
-        if(!memchr(slot->name,0,IR_NAME_LEN) || !valid_ir_name(slot->name))return false;
-    }
-    return true;
-}
-static uint32_t ir_mask(void){
-    uint32_t mask=0;
-    for(int i=0;i<IR_SLOTS;i++)if(ir_slots.slots[i].used)mask|=1u<<i;
-    return mask;
-}
 static void cancel_ir_learning(void){
     ir_learning=ir_pending=-1;
     ir_frame.n=0;
 }
-static void begin_ir_learning(int slot,int64_t now){
-    if(slot<0 || slot>=IR_SLOTS)return;
+static void begin_ir_learning(int btn,int64_t now){
+    if(btn<=0)return;
     cancel_ir_learning();
-    ir_learning=slot;
+    ir_learning=btn;
     ir_deadline=now+IR_LEARN_US;
     notice="Bấm một lần rồi buông nút trên remote IR trong 15 giây.";
 }

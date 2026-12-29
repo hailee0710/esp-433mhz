@@ -2,28 +2,31 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
-#include "fan_state.h"
-#include "switch_state.h"
-#include "ir_state.h"
 
-#define LAYOUT_MAGIC 0x4C415931u  // "LAY1"
-#define LAYOUT_NAME_LEN 33        // 32 UTF-8 bytes + NUL
+#define LAYOUT_MAGIC 0x4C415933u  // "LAY3": thiết bị RF/IR, nút tự do, ir_gen
+#define LAYOUT_NAME_LEN 33        // 32 byte UTF-8 + NUL
 #define MAX_DEVICES 48
 #define MAX_BUTTONS 64
-#define FAN_ROLES 9
-enum { DEV_FAN = 0, DEV_SWITCH = 1, DEV_IR = 2 };
+#define BUTTON_HOLD_MAX_MS 10000
+enum { DEV_RF = 0, DEV_IR = 1 };
+enum { BTN_EMPTY = 0, BTN_RAW32 = 1, BTN_EV1527 = 2, BTN_PT2262 = 3, BTN_IR = 4 };
+
+static const char *notice = "Chọn nút để bắt đầu học.";
 
 typedef struct {
     uint16_t id;
-    uint8_t type;
-    uint8_t fan;
+    uint8_t type;  // DEV_RF / DEV_IR
+    uint8_t reserved;
     char name[LAYOUT_NAME_LEN];
 } LayoutDevice;
 
 typedef struct {
+    uint32_t code;  // RAW32 hoặc mã 24-bit EV1527/PT2262
     uint16_t id;
+    uint16_t unit;  // unit của EV1527/PT2262 hoặc số xung của frame IR
+    uint16_t hold_ms;
     uint8_t dev;
-    uint8_t slot;  // fan role (0..8) or switch/ir slot
+    uint8_t kind;   // BTN_EMPTY / BTN_RAW32 / BTN_EV1527 / BTN_PT2262 / BTN_IR
     char name[LAYOUT_NAME_LEN];
 } LayoutButton;
 
@@ -31,11 +34,12 @@ typedef struct {
     uint32_t magic;
     uint16_t next_dev;
     uint16_t next_btn;
+    uint16_t ir_gen;  // thế hệ key IR hiện tại (ir<gen>_<btn_id>); đổi khi restore
     LayoutDevice devices[MAX_DEVICES];
     LayoutButton buttons[MAX_BUTTONS];
 } Layout;
 
-static Layout layout = {.magic=LAYOUT_MAGIC,.next_dev=1,.next_btn=1};
+static Layout layout = {.magic=LAYOUT_MAGIC,.next_dev=1,.next_btn=1,.ir_gen=1};
 
 static bool valid_layout_name(const char *s){
     const char *nul=memchr(s,0,LAYOUT_NAME_LEN);
@@ -59,29 +63,6 @@ static int layout_find_button(const Layout *l,uint16_t id){
     return -1;
 }
 
-static int layout_find_button_by_slot(const Layout *l,uint8_t type,uint8_t slot){
-    for(int i=0;i<MAX_BUTTONS;i++){
-        const LayoutButton *b=&l->buttons[i];
-        if(!b->id || b->slot!=slot)continue;
-        if(b->dev<MAX_DEVICES && l->devices[b->dev].id &&
-           l->devices[b->dev].type==type)return i;
-    }
-    return -1;
-}
-
-static bool layout_fan_used(const Layout *l,int fan,int except_device){
-    for(int i=0;i<MAX_DEVICES;i++){
-        if(i==except_device)continue;
-        const LayoutDevice *d=&l->devices[i];
-        if(d->id && d->type==DEV_FAN && d->fan==fan)return true;
-    }
-    return false;
-}
-
-static bool layout_slot_used(const Layout *l,int type,int slot){
-    return layout_find_button_by_slot(l,(uint8_t)type,(uint8_t)slot)>=0;
-}
-
 static void layout_compact(Layout *l){
     int map[MAX_DEVICES];
     int nd=0;
@@ -90,9 +71,7 @@ static void layout_compact(Layout *l){
             map[i]=nd;
             if(nd!=i)l->devices[nd]=l->devices[i];
             nd++;
-        }else{
-            map[i]=-1;
-        }
+        }else map[i]=-1;
     }
     for(int i=nd;i<MAX_DEVICES;i++)memset(&l->devices[i],0,sizeof l->devices[i]);
     for(int i=0;i<MAX_BUTTONS;i++){
@@ -115,16 +94,11 @@ static void layout_compact(Layout *l){
 }
 
 static bool valid_layout(const Layout *l){
-    if(l->magic!=LAYOUT_MAGIC || !l->next_dev || !l->next_btn)return false;
-    bool fan_used[2]={false,false};
+    if(l->magic!=LAYOUT_MAGIC || !l->next_dev || !l->next_btn || !l->ir_gen)return false;
     for(int i=0;i<MAX_DEVICES;i++){
         const LayoutDevice *d=&l->devices[i];
         if(!d->id)continue;
-        if(!valid_layout_name(d->name) || d->type>DEV_IR)return false;
-        if(d->type==DEV_FAN){
-            if(d->fan>1 || fan_used[d->fan])return false;
-            fan_used[d->fan]=true;
-        }else if(d->fan!=0)return false;
+        if(d->type>DEV_IR || !valid_layout_name(d->name))return false;
         for(int j=0;j<i;j++)
             if(l->devices[j].id==d->id)return false;
     }
@@ -133,23 +107,19 @@ static bool valid_layout(const Layout *l){
         if(!b->id)continue;
         if(!valid_layout_name(b->name))return false;
         if(b->dev>=MAX_DEVICES || !l->devices[b->dev].id)return false;
-        const LayoutDevice *d=&l->devices[b->dev];
-        if(d->type==DEV_FAN){
-            if(b->slot>=FAN_ROLES)return false;
-        }else if(d->type==DEV_SWITCH){
-            if(b->slot>=MAX_SWITCHES)return false;
-        }else if(d->type==DEV_IR){
-            if(b->slot>=IR_SLOTS)return false;
-        }else return false;
+        if(b->hold_ms>BUTTON_HOLD_MAX_MS || b->kind>BTN_IR)return false;
+        if(b->kind==BTN_EMPTY){
+            if(b->code || b->unit)return false;
+        }else if(b->kind==BTN_RAW32){
+            if(!b->code)return false;
+        }else if(b->kind==BTN_EV1527 || b->kind==BTN_PT2262){
+            if(!b->code || b->code>=0x1000000u || b->unit<125 || b->unit>1000)return false;
+        }else if(b->kind==BTN_IR){
+            if(b->code || b->unit<6 || b->unit>1024)return false;
+        }
         for(int j=0;j<i;j++){
             const LayoutButton *o=&l->buttons[j];
             if(o->id==b->id)return false;
-            if(!o->id)continue;
-            if(d->type==DEV_FAN){
-                if(o->dev==b->dev && o->slot==b->slot)return false;
-            }else if(l->devices[o->dev].type==d->type && o->slot==b->slot){
-                return false;
-            }
         }
     }
     return true;

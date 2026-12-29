@@ -1,7 +1,6 @@
 #include "sdkconfig.h"
 #include "decode.h"
-#include "fan_state.h"
-#include "switch_state.h"
+#include "rf_state.h"
 #define LIMIT 512
 #define MAXF 256
 #if CONFIG_IDF_TARGET_ESP32C3
@@ -43,8 +42,8 @@ static void finish(void){
         work.repeat=count&&similar(&work,&frames[prev])?frames[prev].repeat+1:1;
         work.decoded=decode(work.pulse,work.n,work.truncated);
         if (khz==433920 && !fsk) {
-            if (work.decoded.protocol==RAW32) observe_fan_code(work.decoded.code,true,work.us);
-            else observe_switch_code(&work.decoded,work.us);
+            if (work.decoded.protocol==RAW32) observe_rf_raw(work.decoded.code,work.us);
+            else observe_rf_fixed(&work.decoded,work.us);
         }
         if (!background && capacity) {
             // Ring buffer: keep receiving after it fills by overwriting the oldest frame.

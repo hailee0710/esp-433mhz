@@ -5,6 +5,54 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 
 ---
 
+## 2026-12-29 — Nhãn Giữ (ms), theme đen trung tính, trạng thái Wi-Fi (c4.2 / HA 0.4.2)
+
+- Web ESP: ô thời gian giữ khi thêm nút có nhãn cố định **Giữ (ms)** (`label.hold-field`), giữ `step=100`.
+- Bảng màu web ESP chuyển hẳn sang đen/trắng/xám trung tính cho cả light/dark (bỏ teal/xanh); dark `--bg #0a0a0a`, `color-scheme: dark`, nút chính trắng chữ đen; badge learned xám, cảnh báo giữ vàng nhạt/đỏ nhạt. Trang nạp `web/index.html` cũng đổi sang đen/trắng/xám; card HA 0.4.2 nền đen `#0a0a0a`, bỏ navy/gold.
+- `/state` thêm `wifi` (SSID STA đã cấu hình, escape JSON); thẻ Trạng thái trong Cài đặt thêm ô **Wi-Fi** (`#st-wifi`, rỗng hiển thị "Chưa cấu hình").
+- Test UI kiểm tra nhãn `Giữ (ms)`, nền dark `rgb(10, 10, 10)` và `#st-wifi=Hailee`.
+- Build Docker C3 sạch (`0xf3af0`, 46% trống), cập nhật prebuilt + `SHA256SUMS`; nạp cả 2 slot OTA, boot log `1.0.0-community-c4.2`, WiFi `192.168.5.87` HTTP 401. Layout `LAY3`/backup v3 giữ nguyên từ c4.1.
+
+---
+
+## 2026-12-29 — Fix review: tx_seq theo id, IR atomic, restore thế hệ, backup max, chặn hold/OTA, HA hold (c4.1)
+
+**Bối cảnh**: review diff bỏ role nêu 1 lỗi cao + 4 trung bình + 1 thấp: tx_seq lẫn sau compact/học lại, lưu IR không nguyên tử, backup vượt giới hạn restore, restore commit một phần khi promote lỗi, restore/OTA chạy được khi đang hold, HA/card không phản ánh trạng thái hold.
+
+**Đã sửa**:
+- **tx_seq**: thêm `device/main/tx_seq.h` — map `button_id → counter` (không theo index mảng), prune id không còn trong layout, reset khi học lại (`save_pending_learning` RF/IR), clear khi restore; task hold tăng counter theo `btn_id`. Test host thêm vòng đời học → phát → xóa/compact → phát → học lại.
+- **Lưu IR nguyên tử**: thêm `device/main/ir_store.h` (`ir_store_save`) — đọc frame cũ (nếu có), ghi frame mới + blob `layout` rồi `commit` một lần; lỗi ở bất kỳ bước read/write/commit nào thì rollback ghi lại frame cũ/erase và blob layout cũ rồi commit. Main dùng `IrStoreOps` callback; test host mock NVS fault-injection ở 4 vị trí (read, write frame, write layout, commit).
+- **Backup/restore đồng bộ + nguyên tử**: thêm `backup_format.h` với `BACKUP_MAGIC/BACKUP_VERSION/BACKUP_MAX_SIZE` (= header + Layout + 64×(BackupFrame+1024×4) = 267348 byte), dùng chung cho tạo và nhận backup; test host kiểm tra biên. Thêm `Layout.ir_gen` (`LAY3`, magic mới): frame IR lưu key `ir<gen>_<btn_id>`. Restore ghi toàn bộ frame vào thế hệ gen mới (không đụng gen cũ), validate hết rồi mới gọi `ir_store_activate` swap blob `layout` + commit; nếu lỗi thì rollback layout cũ, xóa key gen mới (test host fault-injection ở bước ghi layout và commit); thành công mới xóa key gen cũ, clear `tx_seq`, cập nhật RAM.
+- **Chặn restore/OTA khi hold**: thêm `app_flags.h` (`restoring/backing_up/ota_busy`), `tx_hold_active/btn/end` chuyển sang `tx_test.h`. `receive_restore` kiểm tra `restoring||backing_up||tx_hold_active||ota_busy` trước khi nhận body; `ota_web.h` kiểm tra `tx_hold_active/restoring/backing_up/ota_busy`, set `ota_busy` trong lúc OTA và reset nếu lỗi; `action()` từ chối khi `ota_busy`; `send_backup` từ chối khi `restoring||ota_busy`.
+- **Home Assistant 0.4.1 / card**: `button.py` thêm `vietphuong_holding`, `vietphuong_hold_remaining_ms`, guard `async_press` khi ESP đang hold; card đọc dữ liệu coordinator, khóa tất cả nút khi có hold, đổi badge thành đếm ngược giây `Ns` và tô trạng thái `holding`; bump `CARD_VERSION`/manifest/README 0.4.1.
+- **Test UI**: thêm flow IR đầy đủ (tạo thiết bị IR, nút giữ 1s, học, lưu kind IR, gửi hold); giữ flow RF/sidebar/mobile/dark.
+- **Phiên bản/build**: firmware `1.0.0-community-c4.1`, web `1.0.0-c4.1`, trang nạp `BETA 9`; build Docker C3 sạch (`0xf38e0`, 46% trống); cập nhật prebuilt + `SHA256SUMS`; nạp cả 2 slot OTA, boot log `1.0.0-community-c4.1`, HTTP 401.
+
+**Verify**: host GCC UBSan + ASan/UBSan pass (`TESTS_OK`/`ASAN_TESTS_OK`), `test_ui.py` → `UI_OK` (có flow IR), `py_compile`, `node --check` card, build Docker sạch, nạp + boot + WiFi `192.168.5.87`. Layout cũ `LAY2` (c4.0) bị thay bằng `LAY3` rỗng nên cần tạo lại thiết bị/nút và học lại (đã thống nhất).
+
+**Còn mở**: kiểm chứng giữ 3s nút Đảo chiều trên quạt thật, backup/restore v3 thực tế trên mạch, HA 0.4.1 hiển thị hold.
+
+## 2026-12-29 — Bỏ role, thiết bị RF/IR + nút tự do, hold_ms mọi protocol, backup v3 (c4.0)
+
+**Bối cảnh**: user không muốn role cố định (tạo thiết bị “Đèn” vẫn bị role quạt); chốt bỏ hẳn role, chấp nhận học lại, thiết bị tạo mới chọn RF hoặc IR, nút tên tự do, hold cấu hình từng nút cho mọi protocol, sửa cả backup.
+
+**Đã làm**:
+- **Firmware `1.0.0-community-c4.0`**:
+  - `device/main/layout.h` mới (`LAY2`): `LayoutDevice {id,name,type=rf|ir}`, `LayoutButton {id,dev,name,kind=empty|raw32|ev1527|pt2262|ir,hold_ms 0..10000,code,unit}`; bỏ hoàn toàn role/fan/switch slot; validate/compact/alloc giữ nguyên; xóa `fan_state.h`, `switch_state.h`.
+  - `device/main/rf_state.h` mới: học RF thống nhất tự nhận RAW32 (checksum 5/8/9/10) hoặc fixed 24-bit EV1527/PT2262 (2 khung khớp), rolling `rf_next_code`; capture gọi `observe_rf_raw/observe_rf_fixed`.
+  - `ir_state.h` gọn: học frame IR theo button id (không còn `IrSlots`/slot 32); frame lưu NVS key `irb<btn_id>`; `ir_tx.h` thêm `emit_ir_hold`; `tx_test.h` thêm `emit_symbols_hold`/`emit_raw32_hold`/`emit_protocol_hold`.
+  - `main.c`: action mới `adddev:<rf|ir>:<name>`, `addbtn:<dev>:<hold_ms>:<name>`, `holdbtn:<id>:<ms>`, `learnbtn:<id>`, `txbtn:<id>`, `namedev:/namebtn:/deldev:/delbtn:/save/cancel`; `hold_ms>0` chạy task `txhold` phát liên tục đủ thời gian cho RAW32/fixed/IR, `/state` báo `tx_hold_btn`+`tx_hold_ms`, chặn action khác, cooldown RF 5s sau khi xong, suspend IR RX khi phát IR; học/lưu/xóa IR theo key `irb<id>`. Lần boot đầu với layout `LAY2` chưa có: tạo layout rỗng, xóa key cũ `profiles/switches/ir_meta/ir0..31` (bạn cho phép học lại); giữ WiFi/mật khẩu NVS.
+  - `/state` mới: `{listening, ir_ready, learning, pending, tx_hold_btn, tx_hold_ms, devices:[{id,name,type,buttons:[{id,name,kind,learned,hold_ms}]}], notice, ip, version}`.
+  - Backup/restore `SGB3` v3: `BackupHeader + Layout + từng frame IR {btn_id,n,pulses}`; staging `tir0..63` validate hết mới promote sang `irb<id>`; backup cũ v2/raw báo không tương thích (cần học lại).
+  - `device/main/index.html`: vẫn sidebar cây/mobile drawer/dark mode; form thêm thiết bị chỉ RF/IR; thêm nút tên + hold ms; hàng nút có badge kind/`Giữ 3s`, nút `Giữ` sửa thời gian, `Học`/`Gửi` theo nút, hiển thị đang phát/đếm ngược, khóa thao tác khi hold.
+- **Home Assistant `0.4.0`**: `normalize_devices` chỉ đọc thiết bị RF/IR + nút tự do (`kind`, `learned`, `hold_ms`); bỏ `sensor.py`/4 sensor quạt; `button.py` gửi `txbtn:<id>`, thuộc tính `vietphuong_kind/hold_ms`; `sync_registries` gọn theo id/tên, tự xóa entity/device cũ; card viết lại hiển thị mọi thiết bị RF/IR dạng lưới nút, badge thời gian giữ; `CARD_VERSION`/manifest 0.4.0; README + AGENTS cập nhật.
+- **Test**: `device/tests/test.c` viết lại cho layout mới + học RF RAW32/fixed + IR; `test_ui.py` viết lại cho RF/IR/nút tự do/hold/giữ 3s + sidebar/mobile/dark; cài Playwright tạm `/tmp/opencode/pwvenv` với Chrome hệ thống.
+- **Phiên bản/trang nạp**: firmware `c4.0`, web manifest `1.0.0-c4.0`, web/index.html `BETA 8`; build Docker C3 sạch (`0xf3270`, 46% trống), cập nhật prebuilt + `SHA256SUMS`.
+
+**Verify**: host gcc/UBSan pass (`TESTS_OK`), `test_ui.py` → `UI_OK` (390/360/768/1240 không tràn ngang), `node --check` JS/API card, `py_compile` HA; build Docker sạch; nạp cả 2 slot OTA qua `/dev/ttyACM1`, hash verified; log boot `App version: 1.0.0-community-c4.0`, `RX=1 part=0 rev=20`, WiFi vào `192.168.5.87`, HTTP `/state` trả 401.
+
+**Còn mở**: user tạo lại thiết bị RF/IR, nút, học lại mã (nhất là nút Đảo chiều đặt hold 3000 ms) và kiểm tra quạt thật; thử backup/restore v3; cập nhật tích hợp HA 0.4.0.
+
 ## 2026-12-29 — Web ESP: sidebar trái dạng cây, mobile drawer, dark mode (c3.7)
 
 **Bối cảnh**: user muốn bỏ 2 tab ngang của web ESP (`device/main/index.html`), thay bằng sidebar trái dạng tree để điều hướng nhanh, hỗ trợ mobile, và thêm giao diện tối.

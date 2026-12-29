@@ -17,11 +17,7 @@ CC1101 dùng nguồn 3V3 và GND chung với mạch. Dùng cáp USB có dữ li�
 | GDO0 | GPIO10 |
 | GDO2 | GPIO3 |
 
-Hỗ trợ tối đa hai địa chỉ remote quạt. Với mỗi thiết bị quạt 433 MHz, thêm các nút theo chức năng Tắt, tốc độ 1–6, Tắt tất cả và Đảo đèn (tối đa 9 nút). Chỉ thử với quạt của bạn. Remote cần có khung OOK 433,92 MHz, 32 bit, địa chỉ 20 bit, mã nút, bộ đếm và XOR 4 bit tương thích (5, 8, 9 hoặc 10). Không hỗ trợ mọi remote cùng tần số. Mỗi lệnh thử cách nhau ít nhất 5 giây. Tín hiệu RF đã phát không chứng minh động cơ đã quay.
-
-## Công tắc đèn 433 MHz
-
-Ngoài quạt, ESP học được tối đa 8 nút dùng mã cố định 24 bit EV1527 hoặc PT2262 (OOK 433,92 MHz) — không riêng công tắc đèn mà còn ổ cắm, remote cố định cùng loại. Tạo thiết bị loại Công tắc 433 MHz, thêm nút, chọn Học, bấm nút trên remote hai lần, rồi Lưu. Không hỗ trợ rolling code hoặc remote mã hóa.
+Thiết bị RF 433 MHz học tự động cả hai loại mã OOK 433,92 MHz: RAW32 (32 bit, địa chỉ 20 bit, mã nút, bộ đếm, XOR 4 bit tương thích checksum 5/8/9/10 — như quạt, đèn, remote RAW32) và mã cố định 24 bit EV1527/PT2262. Mỗi thiết bị chỉ có tên và loại RF/IR; nút là tên tự do, không bị gán role cố định. Mỗi nút có thể đặt thời gian giữ (hold_ms, tối đa 10000 ms): mạch phát liên tục (lặp đúng mã/frame) trong thời gian đó, phù hợp nút cần giữ 3 giây (ví dụ đảo chiều quạt). Học tối đa 64 nút; mỗi lệnh RF thử cách nhau ít nhất 5 giây. Tín hiệu RF đã phát không chứng minh thiết bị đã chạy. Không hỗ trợ mọi remote cùng tần số.
 
 ## Điều khiển hồng ngoại
 
@@ -45,10 +41,10 @@ Gắn board nằm ngang, nhô ra khỏi tường, cao khoảng 1,6–1,8 m để
 1. Mở trang nạp bằng Chrome hoặc Edge trên máy tính. Giữ BOOT khi cấp nguồn, thả BOOT rồi chọn cổng. Nếu dùng công cụ khác, ghi [community-usb.bin](web/firmware/community-usb.bin) từ 0x0. Không nạp lên mạch đang dùng. Không dùng các file Alpha trong lịch sử kho.
 2. Bấm RST. Đọc mật khẩu qua nút USB trên trang hoặc gửi K viết hoa vào UART 115200. Mỗi mạch tạo mật khẩu riêng.
 3. Kết nối Wi-Fi `VP-Fan-Setup`, mở http://192.168.4.1 và đăng nhập `admin` với mật khẩu vừa đọc. Chọn Wi-Fi 2,4 GHz nhà bạn trong tab **Cài đặt**. Lưu IP mới để mở từ mạng nhà. Chỉ dùng HTTP trong LAN tin cậy.
-4. Trên tab **Thiết bị**, nhấn **+ Thêm thiết bị**, đặt tên và chọn loại điều khiển: Quạt 433 MHz, Công tắc 433 MHz hoặc Hồng ngoại. Sau đó nhấn **+ Thêm nút** trên thiết bị để thêm từng nút.
-5. Với mỗi nút, chọn **Học**, bấm đúng nút trên remote trong 15 giây. Khi ESP nhận đủ khung, xác nhận trong 30 giây. Thử **Gửi** rồi mới học tiếp. Có thể **Đổi tên** hoặc **Xóa** từng nút/thiết bị; với quạt nên sao lưu và xóa mã cũ trước khi thay remote.
-6. Tab **Cài đặt** có đổi mật khẩu, sao lưu/khôi phục và OTA. Tệp `.vpf` chứa toàn bộ thiết bị/nút, mã quạt, mã công tắc 433 MHz, tên ô và mẫu hồng ngoại; không chứa Wi-Fi hay mật khẩu nên đừng chia sẻ tệp. File `.vpf` kiểu cũ (chỉ có hai quạt) vẫn khôi phục được. OTA thủ công chỉ dùng [community-ota.bin](web/firmware/community-ota.bin) cho ESP32-C3. [Mã kiểm tra SHA-256](web/firmware/SHA256SUMS). Thiết bị mới tinh chưa có thiết bị/nút nào; khi nâng cấp từ firmware cũ, các mã đã học được chuyển thành thiết bị/nút tương ứng.
-7. Home Assistant dùng tích hợp 0.3.1 từ nhánh main qua HACS. Thêm bằng IP, mật khẩu và thẻ `custom:vietphuong-fan-card`. Chỉ định `host:` riêng cho từng thẻ nếu có nhiều ESP. HA tự tạo thiết bị/nút theo đúng tên trên web ESP và cập nhật khi bạn thêm, xóa hoặc đổi tên; nút chưa học bị vô hiệu hóa cho tới khi học xong.
+4. Trên tab **Thiết bị**, nhấn **+ Thêm thiết bị**, đặt tên và chọn loại RF 433 MHz hoặc Hồng ngoại. Sau đó nhấn **+ Thêm nút** trên thiết bị, đặt tên nút và thời gian giữ (ms, 0 = bấm thường; ví dụ 3000 = giữ 3 giây).
+5. Với mỗi nút, chọn **Học**, bấm đúng nút trên remote trong 15 giây. RF tự nhận RAW32 hoặc mã cố định 24 bit (cần hai khung khớp); IR cần bấm một lần rồi buông. Khi ESP nhận đủ khung, xác nhận trong 30 giây bằng **Lưu nút**. Thử **Gửi** rồi mới học tiếp. Có thể **Đổi tên**, đổi thời gian giữ hoặc **Xóa** từng nút/thiết bị.
+6. Tab **Cài đặt** có đổi mật khẩu, sao lưu/khôi phục và OTA. Tệp `.vpf` phiên bản 3 chứa toàn bộ thiết bị/nút, mã RF/IR và thời gian giữ; không chứa Wi-Fi hay mật khẩu nên đừng chia sẻ tệp. Bản sao `.vpf` cũ (trước c4.0) không tương thích — học lại rồi tạo bản sao mới. OTA thủ công chỉ dùng [community-ota.bin](web/firmware/community-ota.bin) cho ESP32-C3. [Mã kiểm tra SHA-256](web/firmware/SHA256SUMS). Khi nâng cấp từ firmware cũ, dữ liệu role cũ được dọn và bạn cần tạo lại thiết bị/nút rồi học lại (bạn đã đồng ý học lại).
+7. Home Assistant dùng tích hợp 0.4.2 từ nhánh main qua HACS. Thêm bằng IP, mật khẩu và thẻ `custom:vietphuong-fan-card`. Chỉ định `host:` riêng cho từng thẻ nếu có nhiều ESP. HA tự tạo thiết bị/nút theo đúng tên trên web ESP và cập nhật khi bạn thêm, xóa hoặc đổi tên; nút chưa học bị vô hiệu hóa cho tới khi học xong.
 
 ## Phát triển
 

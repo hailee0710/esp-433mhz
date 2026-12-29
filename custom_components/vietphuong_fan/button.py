@@ -25,16 +25,15 @@ class GatewayButton(CoordinatorEntity, ButtonEntity):
         self.gateway = gateway
         self._entry = entry
         self._dev_id = dev["id"]
-        self._legacy = bool(dev.get("_legacy"))
         self._btn_id = button["id"]
         self._fallback_name = button["name"]
         self._attr_unique_id = button_unique_id(entry, dev, button)
         self._attr_device_info = device_info(entry, dev)
-        self._attr_icon = "mdi:fan" if dev["type"] == "fan" else "mdi:remote"
+        self._attr_icon = "mdi:radio-tower" if dev["type"] == "rf" else "mdi:remote"
 
     def _current(self):
         _, _, button_index = get_layout(self.coordinator)
-        return button_index.get((self._legacy, self._dev_id, self._btn_id), (None, None))
+        return button_index.get((self._dev_id, self._btn_id), (None, None))
 
     @property
     def name(self):
@@ -58,16 +57,22 @@ class GatewayButton(CoordinatorEntity, ButtonEntity):
             "vietphuong_button_name": button["name"] if button else self._fallback_name,
         }
         if dev and button:
+            state = self.coordinator.data or {}
+            try:
+                hold_btn = int(state.get("tx_hold_btn", 0) or 0)
+                hold_ms = max(0, int(state.get("tx_hold_ms", 0) or 0))
+            except (TypeError, ValueError):
+                hold_btn, hold_ms = 0, 0
+            holding = hold_btn == self._btn_id and hold_ms > 0
             attributes.update({
                 "vietphuong_device_name": dev["name"],
                 "vietphuong_device_type": dev["type"],
-                "vietphuong_slot": button["slot"],
+                "vietphuong_kind": button.get("kind", "none"),
                 "vietphuong_learned": button.get("learned", False),
+                "vietphuong_hold_ms": int(button.get("hold_ms", 0) or 0),
+                "vietphuong_holding": holding,
+                "vietphuong_hold_remaining_ms": hold_ms if holding else 0,
             })
-            if dev["type"] == "fan":
-                attributes["vietphuong_role"] = button.get("role", button["slot"] % 9)
-                attributes["vietphuong_fan"] = dev.get("fan", 0) + 1
-                attributes["vietphuong_command"] = button["slot"]
         return attributes
 
     async def async_press(self):
@@ -76,14 +81,14 @@ class GatewayButton(CoordinatorEntity, ButtonEntity):
             raise HomeAssistantError("Nút này không còn trên thiết bị.")
         if not button.get("learned"):
             raise HomeAssistantError("Nút chưa học mã.")
-        if dev["type"] == "fan":
-            command = f"tx_{button['slot']}"
-        elif dev["type"] == "switch":
-            command = f"txsw_{button['slot']}"
-        else:
-            command = f"txir_{button['slot']}"
+        state = self.coordinator.data or {}
         try:
-            await self.gateway.send(command)
+            if int(state.get("tx_hold_btn", 0) or 0) > 0 and int(state.get("tx_hold_ms", 0) or 0) > 0:
+                raise HomeAssistantError("Đang phát lệnh giữ, thử lại sau.")
+        except (TypeError, ValueError):
+            pass
+        try:
+            await self.gateway.send(f"txbtn:{self._btn_id}")
         except ValueError as error:
             raise HomeAssistantError(str(error)) from error
         except (ClientError, TimeoutError) as error:

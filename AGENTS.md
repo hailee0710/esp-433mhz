@@ -5,26 +5,24 @@ Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích h�
 ## Layout
 
 - `device/` — firmware ESP-IDF
-  - `main/main.c` — Wi-Fi provisioning, HTTP server, NVS, nạp cấu hình quạt/công tắc; action layout thiết bị/nút động
-  - `main/layout.h` — mô hình `Devices`/`Buttons` lưu NVS (`layout`), action `adddev:/namedev:/deldev:/addbtn(fan):/namebtn:/delbtn:`, `/state` có thêm mảng `devices`
+  - `main/main.c` — Wi-Fi provisioning, HTTP server, NVS, action thiết bị/nút, học lưu RF/IR, phát thường/hold theo nút, backup/restore v3
+  - `main/layout.h` — mô hình `Layout` (`LAY3`) lưu NVS (`layout`): thiết bị chỉ `rf`/`ir`, nút tự do `id/dev/name/kind/hold_ms/code/unit`, `ir_gen` cho thế hệ key IR; action `adddev:/namedev:/deldev:/addbtn:<dev>:<hold_ms>:<name>/namebtn:/holdbtn:/delbtn:/learnbtn:/txbtn:/save/cancel`
   - `main/capture.h` — ISR GDO2, hàng đợi edge, tách frame, ring buffer
   - `main/decode.h` — nhận dạng RAW32 / PT2262 / EV1527 / RC_Switch
-  - `main/fan_state.h` — `Profiles` của quạt, học quạt, mã hóa lệnh quạt
-  - `main/switch_state.h` — học công tắc 433 MHz dùng mã cố định (EV1527/PT2262)
-  - `main/ir_state.h` — học/lưu 32 lệnh IR thô (NVS `fan_cfg`), rút gọn khung lặp
+  - `main/rf_state.h` — học RF tự nhận RAW32 hoặc fixed EV1527/PT2262, mã rolling `rf_next_code`
+  - `main/ir_state.h` — học frame IR thô, rút gọn khung lặp (không còn slot/name cố định)
   - `main/ir_capture.h` — ISR GPIO2, hàng đợi cạnh, ghép khung IR
-  - `main/ir_tx.h` — phát lại IR bằng RMT + sóng mang 38 kHz
-  - `main/tx_test.h` — phát OOK bằng RMT, gửi lệnh quạt/công tắc
+  - `main/ir_tx.h` — phát lại IR bằng RMT + sóng mang 38 kHz, hỗ trợ hold lặp frame
+  - `main/tx_test.h` — phát OOK RAW32/fixed 433 bằng RMT, hỗ trợ hold phát liên tục
   - `main/ota_web.h` — OTA qua HTTP, kiểm tra chip_id
-  - `main/index.html` — UI nhúng vào firmware
+  - `main/index.html` — UI nhúng vào firmware (sidebar cây, mobile drawer, dark mode)
   - `tests/test.c` — test logic chạy trên host, không cần phần cứng
 - `web/` — trang nạp USB/OTA cho C3 (`index.html`, `manifest.json`, `firmware/` prebuilt + `SHA256SUMS`)
 - `custom_components/vietphuong_fan/` — tích hợp Home Assistant
-  - `__init__.py` — `Gateway` HTTP client, `DataUpdateCoordinator` (2 s poll), static card registration, `device_info()` and `device_info_ir()`
-  - `sensor.py` — 4 sensors per gateway: fan 1/2 × `speed`/`light`
-  - `button.py` — 9 command buttons per fan plus dynamic IR buttons (one device "Điều khiển hồng ngoại", added/updated from `ir_mask`; IR buttons have no `vietphuong_command`/`vietphuong_gateway` attributes)
+  - `__init__.py` — `Gateway` HTTP client, `DataUpdateCoordinator` (2 s poll), static card registration, `normalize_devices`, `sync_registries`
+  - `button.py` — dynamic command buttons from `/state.devices` (gửi `txbtn:<id>`, thuộc tính `vietphuong_kind`, `vietphuong_hold_ms`)
   - `config_flow.py` — IPv4 + web password, unique_id = host
-  - `frontend/vietphuong-fan-card.js` — bundled Lit-free custom card (plain JS, no build)
+  - `frontend/vietphuong-fan-card.js` — bundled Lit-free custom card (plain JS, no build), hiển thị mọi thiết bị RF/IR
   - `strings.json` + `translations/{en,vi}.json`; `brand/` icons
 - `firmware/Alpha2.10/Fan-S3-N16R8-Alpha2.10-USB.zip` — archived USB installer for new S3 boards (do not modify casually)
 - `hacs.json`, `dashboard-card.yaml`, `README.md` (Vietnamese user docs)
@@ -32,13 +30,15 @@ Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích h�
 ## Gateway protocol
 
 - Base `http://<ip>`, HTTP only, BasicAuth `admin:<password>`, 5 s timeout, `allow_redirects=False`
-- `GET /state` → JSON with `fan1_speed`, `fan2_speed`, `listening`, plus `fan{N}_light`, `fan{N}_source` (`tx_unconfirmed` when RF sent but not confirmed), `fan{N}_requested_speed`, `mask`, `learning`, `pending`, `sw_mask`, `sw_count`, `sw_learning`, `sw_pending`, `ir_mask`, `ir_count`, `ir_learning`, `ir_pending`, `ir_ready`, `ir_names` (32 strings), `notice`, `ip`, `version`. `-1` means unknown.
-- `POST /action` with header `X-Fan: 1`; non-200 raises `ValueError` with response text.
-- Fan commands: fan 1 = 0–8, fan 2 = 9–17. Off = `N`, speeds 1–6 = `N+1..N+6`, off-all = `N+7`, toggle light = `N+8`.
-- Fan actions: `learn_<n>`, `tx_<n>`, `save`, `cancel`, `clear_<f>`, `name<f>:<text>`.
-- Switch actions: `learnsw_<n>` (0..7), `txsw_<n>`, `savesw`, `cleansw_<n>`; `cancel` hủy cả ba loại.
-- IR actions: `learnir_<n>` (0..31, requires `ir_ready`), `txir_<n>` (also sends pending frame for testing; works for saved slots even when `ir_ready` is false), `saveir`, `clearir_<n>`, `nameir<n>:<text>` (used slot only, max 32 UTF-8 bytes, printable, no `"` or `\`). `cancel` cancels IR learning too. IR and 433 MHz TX never run simultaneously; IR RX interrupt is disabled during IR TX. One command stores gaps up to <200 ms and total airtime ≤2 s (bounds the global lock).
-- Sensor values are inferred from RF reception, not guaranteed actual fan state. Light button toggles.
+- `GET /state` → JSON `{listening, ir_ready, learning, pending, tx_hold_btn, tx_hold_ms, devices:[{id,name,type:"rf"|"ir",buttons:[{id,name,kind:"none"|"raw32"|"ev1527"|"pt2262"|"ir",learned,hold_ms}]}], notice, ip, wifi, version}`. `learning`/`pending` là button id (hoặc -1); `tx_hold_btn`/`tx_hold_ms` báo lệnh đang phát hold và thời gian còn lại; `wifi` là SSID STA đã cấu hình.
+- `POST /action` with header `X-Fan: 1`; non-200 raises `ValueError` with response text. Mọi action bị từ chối khi `tx_hold_active`/restoring/backing_up.
+- Actions: `adddev:<rf|ir>:<name>`, `namedev:<id>:<name>`, `deldev:<id>`, `addbtn:<dev>:<hold_ms>:<name>` (hold_ms 0..10000), `namebtn:<id>:<name>`, `holdbtn:<id>:<ms>`, `delbtn:<id>`, `learnbtn:<id>`, `txbtn:<id>`, `save`, `cancel`, `wifi\n<ssid>\n<pass>`, `password:<16 ký tự>`.
+- Thiết bị RF học tự nhận RAW32 (checksum 5/8/9/10, rolling `rf_next_code`) hoặc fixed 24-bit EV1527/PT2262; thiết bị IR học frame thô. Mỗi nút lưu riêng `kind/code/unit/hold_ms`; frame IR lưu NVS key `ir<gen>_<button_id>`.
+- Hold: `hold_ms>0` chạy task riêng phát liên tục đủ thời gian cho cả RAW32/fixed/IR, không chặn HTTP; cooldown RF 5 s tính từ lúc kết thúc; IR RX bị suspend trong lúc phát.
+- Backup mới magic `SGB3` version 3: `BackupHeader` + `Layout` + từng frame IR `{btn_id,n,pulses}`; kích thước tối đa `BACKUP_MAX_SIZE` (64 frame × 1024 xung) dùng chung cho backup/restore. Frame IR lưu key `ir<gen>_<btn_id>` theo `Layout.ir_gen`; restore ghi thế hệ mới, chỉ swap blob `layout` sau khi toàn bộ frame hợp lệ, lỗi thì xóa thế hệ mới và giữ nguyên layout cũ; backup cũ v2/raw không tương thích.
+- `tx_seq.h`: rolling counter RAW32 lưu theo button id (không theo index mảng), prune khi compact/xóa, reset khi học lại, clear khi restore. `ir_store.h`: lưu IR + layout trong một giao dịch NVS, rollback frame/layout cũ khi bất kỳ bước ghi/commit lỗi.
+- Restore và OTA bị từ chối khi đang hold (`tx_hold_active`) hoặc bận restore/backup/OTA; mọi action bị từ chối khi `ota_busy`. HA 0.4.1 trả `vietphuong_holding`/`vietphuong_hold_remaining_ms`, card khóa nút và hiển thị đếm ngược khi hold.
+- Trang web ESP (`device/main/index.html`): sidebar trái dạng cây (Thiết bị → thiết bị/nút; Cài đặt), drawer mobile ≤900px, dark mode lưu `localStorage` key `vp-fan-theme`; thêm thiết bị chỉ chọn RF/IR, nút tên tự do + hold ms, badge kind/giữ 3s.
 
 ## Version bump checklist
 

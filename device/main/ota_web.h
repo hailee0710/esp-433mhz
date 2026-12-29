@@ -1,6 +1,14 @@
 #pragma once
 #include "esp_app_format.h"
 #include "esp_app_desc.h"
+#include "app_flags.h"
+#include "tx_test.h"
+
+static esp_err_t ota_busy_error(httpd_req_t *request) {
+    httpd_resp_set_status(request,"409 Conflict");
+    httpd_resp_set_type(request,"text/plain; charset=utf-8");
+    return httpd_resp_sendstr(request,"Đang bận, thử lại sau.");
+}
 
 static void ota_reboot(void *context) {
     delayms(1000);
@@ -10,6 +18,10 @@ static void ota_reboot(void *context) {
 static esp_err_t receive_ota(httpd_req_t *request) {
     if (!httpd_req_get_hdr_value_len(request,"X-Fan"))
         return httpd_resp_send_err(request,HTTPD_400_BAD_REQUEST,"Missing upload header");
+    xSemaphoreTake(lock,portMAX_DELAY);
+    bool busy=tx_hold_active || restoring || backing_up || ota_busy;
+    xSemaphoreGive(lock);
+    if (busy) return ota_busy_error(request);
     const esp_partition_t *target=esp_ota_get_next_update_partition(NULL);
     const size_t prefix=sizeof(esp_image_header_t)+sizeof(esp_image_segment_header_t)+sizeof(esp_app_desc_t);
     if (!target || request->content_len<prefix || request->content_len>target->size)
@@ -32,7 +44,13 @@ static esp_err_t receive_ota(httpd_req_t *request) {
         return httpd_resp_send_err(request,HTTPD_400_BAD_REQUEST,"Choose a Fan-C3 app-only binary");
 
     xSemaphoreTake(lock,portMAX_DELAY);
+    if (tx_hold_active || restoring || backing_up || ota_busy) {
+        xSemaphoreGive(lock);
+        return ota_busy_error(request);
+    }
+    ota_busy=true;
     if (active && !background) {
+        ota_busy=false;
         xSemaphoreGive(lock);
         return httpd_resp_send_err(request,HTTPD_400_BAD_REQUEST,"Stop the capture first");
     }
@@ -56,6 +74,7 @@ static esp_err_t receive_ota(httpd_req_t *request) {
     if (result==ESP_OK) result=esp_ota_set_boot_partition(target);
     if (result!=ESP_OK) {
         xSemaphoreTake(lock,portMAX_DELAY);
+        ota_busy=false;
         listen_background();
         xSemaphoreGive(lock);
         ESP_LOGE("fan","OTA rejected: %s",esp_err_to_name(result));

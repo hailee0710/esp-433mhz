@@ -12,6 +12,8 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 - `/state` thêm `wifi` (SSID STA đã cấu hình, escape JSON); thẻ Trạng thái trong Cài đặt thêm ô **Wi-Fi** (`#st-wifi`, rỗng hiển thị "Chưa cấu hình").
 - Test UI kiểm tra nhãn `Giữ (ms)`, nền dark `rgb(10, 10, 10)` và `#st-wifi=Hailee`.
 - Build Docker C3 sạch (`0xf3af0`, 46% trống), cập nhật prebuilt + `SHA256SUMS`; nạp cả 2 slot OTA, boot log `1.0.0-community-c4.2`, WiFi `192.168.5.87` HTTP 401. Layout `LAY3`/backup v3 giữ nguyên từ c4.1.
+- **Phát hành**: commit `dbad09c` (`Generic RF/IR devices with free-form buttons, hold_ms, backup v3, review fixes (c4.2, HA 0.4.2)`) trên `port/esp32c3`, đã push `origin/port/esp32c3` (`34d1bcd..dbad09c`). `origin/main` vẫn là bản cũ `0.2.12` (lịch sử tách nhánh: `main` 1 commit lệch, `port/esp32c3` 13 commit lệch); muốn HACS thấy integration 0.4.2 phải merge/cherry-pick lên `main` hoặc trỏ HACS sang nhánh/release mới, hoặc copy `custom_components/vietphuong_fan/` vào HA server.
+- **Còn mở**: tạo lại thiết bị/nút và học mã trên web ESP (layout mới), kiểm chứng giữ 3s nút Đảo chiều trên quạt thật, backup/restore v3 trên mạch, cập nhật HA 0.4.2 và kiểm tra hold/countdown trên HA (`hailee-homeserver` 8123).
 
 ---
 

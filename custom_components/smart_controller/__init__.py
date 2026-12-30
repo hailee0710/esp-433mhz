@@ -9,8 +9,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 DOMAIN = "smart_controller"
-PLATFORMS = ["button"]
-CARD_VERSION = "0.5.1"
+PLATFORMS = ["button", "switch"]
+CARD_VERSION = "0.5.2"
 DEVICE_MODELS = {"rf": "RF 433 MHz", "ir": "Hồng ngoại"}
 
 
@@ -129,6 +129,10 @@ def button_unique_id(entry, dev, button):
     return f"{entry.entry_id}_dev_{dev['id']}_btn_{button['id']}"
 
 
+def switch_unique_id(entry, dev, button):
+    return f"{entry.entry_id}_dev_{dev['id']}_btn_{button['id']}_sw"
+
+
 def device_info(entry, dev):
     return {
         "identifiers": {(DOMAIN, device_identifier(entry, dev))},
@@ -173,6 +177,9 @@ def sync_registries(hass, entry, devices):
 
     desired_unique_ids = {
         button_unique_id(entry, dev, button)
+        for dev in devices for button in dev["buttons"]
+    } | {
+        switch_unique_id(entry, dev, button)
         for dev in devices for button in dev["buttons"]
     }
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):

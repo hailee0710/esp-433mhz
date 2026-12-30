@@ -5,6 +5,11 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 
 ---
 
+## 2026-12-30 — HA 0.5.2: thêm entity `switch.*` cho từng nút để Google Home hiện công tắc/thiết bị
+
+- Thêm `custom_components/smart_controller/switch.py`: `GatewaySwitch` cho mỗi nút (unique_id `<entry>_dev_<dev>_btn_<btn>_sw`, cùng device_info, name/available như button); `is_on` luôn false, `async_turn_on`/`async_turn_off` đều gọi `txbtn:<id>` (có guard learned/hold như button). `PLATFORMS = ["button","switch"]`, `switch_unique_id()` và `sync_registries` giữ cả unique_id switch; bump manifest/`CARD_VERSION` 0.5.2; AGENTS/README cập nhật.
+- Đã copy `custom_components/smart_controller` 0.5.2 sang `hailee-homeserver` (sha 3 file khớp) và cập nhật `configuration.yaml`: bỏ `- button`, giữ `exposed_domains: light, switch, sensor` (backup mới trước khi sửa) để Google Home chỉ nhận switch (không trùng tên với scene button); chưa restart HA. Còn mở: user restart HA, kiểm tra entity `switch.living_room_*` xuất hiện, reconnect/sync Google Home để thấy công tắc trong app.
+
 ## 2026-12-30 — HA: expose domain `button` cho Google Assistant (manual Google Home setup)
 
 - Kiểm tra HA server `hailee-homeserver` (`/home/AppData/big-bear-home-assistant/config`): entry `smart_controller` đã thêm (host `192.168.5.87`, username `hailee`), các entity `button.living_room_quat_tran_*` đã có; `google_assistant` config entry source `import`, chỉ có `project_id: hlhs-home` (không có `service_account`, nên action `request_sync` báo `No configuration for request_sync available`).

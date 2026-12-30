@@ -21,6 +21,7 @@ Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích h�
 - `custom_components/smart_controller/` — tích hợp Home Assistant
   - `__init__.py` — `Gateway` HTTP client, `DataUpdateCoordinator` (2 s poll), static card registration, `normalize_devices`, `sync_registries`
   - `button.py` — dynamic command buttons from `/state.devices` (gửi `txbtn:<id>`, thuộc tính `smart_controller_kind`, `smart_controller_hold_ms`)
+  - `switch.py` — entity `switch.*` đại diện mỗi nút (stateless, turn_on/off đều gửi `txbtn:<id>`) để Google Home hiển thị dạng công tắc/thiết bị
   - `config_flow.py` — IPv4 + username + web password, unique_id = host
   - `frontend/smart-controller-card.js` — bundled Lit-free custom card (plain JS, no build), hiển thị mọi thiết bị RF/IR
   - `strings.json` + `translations/{en,vi}.json`; `brand/` icons

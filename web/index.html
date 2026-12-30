@@ -12,7 +12,7 @@
 <nav><b>Bộ điều khiển ESP32</b><a href="/">← Trang máy in</a></nav>
 <main>
 <header>
-<small>SMART CONTROLLER &nbsp; / &nbsp; 1.0 C3 BETA 10</small>
+<small>SMART CONTROLLER &nbsp; / &nbsp; 1.0 C3 BETA 11</small>
 <h1>Bộ điều khiển thông minh</h1>
 <p>Tạo thiết bị và nút riêng, học lệnh 433 MHz hoặc hồng ngoại từ remote của bạn rồi điều khiển qua mạng nội bộ hoặc Home Assistant.</p>
 <svg viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="143" fill="none" stroke="#444444"/><circle cx="150" cy="150" r="121" fill="none" stroke="#777777" stroke-dasharray="1 7" stroke-width="6"/><g fill="#e6e6e6"><path id="blade" d="M139 133C99 86 114 30 172 49Q243 78 163 136Q150 130 139 133"/><use href="#blade" transform="rotate(120 150 150)"/><use href="#blade" transform="rotate(240 150 150)"/></g><circle cx="150" cy="150" r="14" fill="#f0f0f0"/></svg>
@@ -75,7 +75,7 @@ $('read').onclick=async()=>{
  while(true){
  const {done,value}=await reader.read();if(done)throw Error();
  buf=(buf+decoder.decode(value)).slice(-1024);
- const match=buf.match(/(?:^|[\r\n])([A-Za-z0-9]{16})\r?\n/);
+ const match=buf.match(/(?:^|[\r\n])([A-Za-z0-9]{10,63})\r?\n/);
  if(match){out.textContent=match[1];clearTimer=setTimeout(()=>out.textContent='Đã ẩn mật khẩu.',60000);break}
  }
  }finally{clearInterval(send);writer.releaseLock()}

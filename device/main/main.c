@@ -32,7 +32,21 @@
 #include <stdarg.h>
 #include <stdlib.h>
 extern const char ui[] asm("_binary_index_html_start");
-static char auth[64]="Basic ",key[17];
+static char auth[128]="Basic ",key[64];
+#define PASS_MIN 10
+#define PASS_MAX 63
+static bool valid_password(const char *s){
+    size_t n=strlen(s);
+    return n>=PASS_MIN && n<=PASS_MAX && strspn(s,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==n;
+}
+static void set_key(const char *s){
+    strncpy(key,s,PASS_MAX);key[PASS_MAX]=0;
+    char plain[80];size_t len=0;
+    snprintf(plain,sizeof plain,"admin:%s",key);
+    memset(auth+6,0,sizeof(auth)-6);
+    mbedtls_base64_encode((unsigned char*)auth+6,sizeof(auth)-7,&len,(unsigned char*)plain,strlen(plain));
+    auth[6+len]=0;
+}
 static int tries;
 static volatile bool linked,configured;
 static esp_netif_t *sta;
@@ -52,17 +66,15 @@ static void provision(void){
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
     wifi_config_t ap={0},saved={0};
     esp_wifi_get_config(WIFI_IF_AP,&ap);
-    if(strcmp((char*)ap.ap.ssid,"VP-Fan-Setup")||strlen((char*)ap.ap.password)!=16){
+    ap.ap.password[PASS_MAX]=0;
+    if(strcmp((char*)ap.ap.ssid,"VP-Fan-Setup")||!valid_password((char*)ap.ap.password)){
         memset(&ap,0,sizeof ap);
         strcpy((char*)ap.ap.ssid,"VP-Fan-Setup");
-        snprintf((char*)ap.ap.password,17,"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
+        snprintf((char*)ap.ap.password,PASS_MAX+1,"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
         ap.ap.max_connection=3;ap.ap.authmode=WIFI_AUTH_WPA2_PSK;ap.ap.channel=1;
         ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP,&ap));
     }
-    memcpy(key,ap.ap.password,16);
-    char plain[32];size_t len;
-    sprintf(plain,"admin:%s",key);
-    ESP_ERROR_CHECK(mbedtls_base64_encode((unsigned char*)auth+6,58,&len,(unsigned char*)plain,strlen(plain)));
+    set_key((char*)ap.ap.password);
     esp_wifi_get_config(WIFI_IF_STA,&saved);configured=saved.sta.ssid[0]!=0;
     ESP_ERROR_CHECK(esp_wifi_start());
 }
@@ -431,16 +443,14 @@ static const char *action(char *body){
     }
     if(!strncmp(body,"password:",9)){
         const char *s=body+9;
-        if(strlen(s)!=16||strspn(s,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")!=16)
-            return "Dùng 16 chữ hoặc số.";
+        if(!valid_password(s))
+            return "Dùng ít nhất 10 chữ hoặc số (tối đa 63).";
         wifi_config_t ap={0};
         if(esp_wifi_get_config(WIFI_IF_AP,&ap)!=ESP_OK)return "Lỗi đọc AP.";
-        strcpy((char*)ap.ap.password,s);
+        memset(ap.ap.password,0,sizeof ap.ap.password);
+        strncpy((char*)ap.ap.password,s,PASS_MAX);
         if(esp_wifi_set_config(WIFI_IF_AP,&ap)!=ESP_OK)return "Lỗi lưu AP.";
-        memcpy(key,s,16);
-        char plain[32];size_t len;
-        sprintf(plain,"admin:%s",key);
-        mbedtls_base64_encode((unsigned char*)auth+6,58,&len,(unsigned char*)plain,strlen(plain));
+        set_key(s);
         return "OK";
     }
     return "Lệnh không hợp lệ.";
@@ -649,7 +659,7 @@ static const char *kind_name(uint8_t kind){
     }
 }
 static esp_err_t handle(httpd_req_t *r){
-    char h[96],body[256]={0};
+    char h[160],body[256]={0};
     httpd_resp_set_hdr(r,"Cache-Control","no-store");
     httpd_resp_set_hdr(r,"X-Frame-Options","DENY");
     if(httpd_req_get_hdr_value_str(r,"Authorization",h,sizeof h)!=ESP_OK||strcmp(h,auth)){
@@ -816,7 +826,7 @@ void app_main(void){
         }
         uint8_t ch;
         if(uart_read_bytes(0,&ch,1,pdMS_TO_TICKS(250))==1&&ch=='K'){
-            uart_write_bytes(0,key,16);uart_write_bytes(0,"\r\n",2);
+            uart_write_bytes(0,key,strlen(key));uart_write_bytes(0,"\r\n",2);
         }
         if(configured&&!linked&&esp_timer_get_time()>next){
             esp_wifi_connect();tries++;next=esp_timer_get_time()+(10000000LL<<(tries<4?tries:3));

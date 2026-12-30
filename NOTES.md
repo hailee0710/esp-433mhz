@@ -5,6 +5,13 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 
 ---
 
+## 2026-12-30 — Mật khẩu web tối thiểu 10 ký tự, firmware c4.3 build + flash C3
+
+- `device/main/main.c`: thêm `PASS_MIN=10`, `PASS_MAX=63`, `valid_password()` (chữ/số), `set_key()`; đổi action `password:` từ đúng 16 → 10..63 ký tự; boot kiểm tra AP password hợp lệ thay vì `!=16` (giữ nguyên mật khẩu 16 ký tự hiện có); nới `auth[128]`, `key[64]`, `plain[80]`, header auth `h[160]`; in key UART `strlen(key)` thay vì 16 byte.
+- `device/main/index.html`: placeholder "Ít nhất 10 chữ hoặc số", `minlength=10 maxlength=63`, regex `{10,63}`, thông báo lỗi mới. `web/index.html`: regex đọc mật khẩu UART `{10,63}`, header BETA 11. `web/manifest.json` + `board.h` + `CMakeLists.txt` bump `c4.3`; README ghi rõ mật khẩu mới ít nhất 10 ký tự (tối đa 63).
+- Verify: host test UBSan + ASan/UBSan pass; build Docker ESP-IDF 5.5 trong `/tmp/opencode/c43` sạch (`0xf3b40`, 46% trống); cập nhật `web/firmware/community-ota.bin` (sha `40632824…`), `community-usb.bin` merged 0x0 (sha `b9d5d08d…`), `SHA256SUMS`. Flash Docker esptool vào `/dev/ttyACM1`: ghi cả `ota_0` 0x10000 và `ota_1` 0x1d0000, `Hash of data verified` cả hai, NVS/Wi-Fi/layout giữ nguyên; sau reset ESP lên mạng, `192.168.5.87/state` trả HTTP 401, ping OK.
+- **Còn mở**: user thử đổi mật khẩu 10 ký tự trên web ESP và đăng nhập lại bằng mật khẩu mới (cập nhật HA nếu đổi), kiểm tra trang nạp đọc được mật khẩu độ dài khác nhau.
+
 ## 2026-12-30 — Đổi tên tích hợp HA generic `smart_controller` (0.5.0), đã push và copy sang HA server
 
 - Đổi tên toàn bộ `vietphuong*` trong tích hợp Home Assistant: thư mục `custom_components/vietphuong_fan/` → `custom_components/smart_controller/`, domain `vietphuong_fan` → `smart_controller`, card `frontend/vietphuong-fan-card.js` → `frontend/smart-controller-card.js` (`custom:smart-controller-card`), thuộc tính entity `vietphuong_*` → `smart_controller_*` (gateway, device_id/name/type, button_id/name, kind, learned, hold_ms, holding, hold_remaining_ms), class `FanConfigFlow` → `SmartControllerConfigFlow`, cache `_vp_layout_cache` → `_layout_cache`.

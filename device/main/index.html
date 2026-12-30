@@ -277,7 +277,7 @@ details summary{font-weight:700;cursor:pointer}
       <details id="settings-password">
         <summary>Đổi mật khẩu</summary>
         <p class="small">Mật khẩu mới dùng chung cho điểm truy cập Wi-Fi cấu hình và trang quản trị. Cập nhật lại mật khẩu trong Home Assistant sau khi đổi.</p>
-        <input id="pw" type="password" placeholder="16 chữ hoặc số" autocomplete="new-password">
+        <input id="pw" type="password" placeholder="Ít nhất 10 chữ hoặc số" minlength="10" maxlength="63" autocomplete="new-password">
         <button onclick="changePassword()">Đổi mật khẩu</button>
       </details>
       <details id="settings-backup">
@@ -682,7 +682,7 @@ async function connectWifi(){
 }
 async function changePassword(){
   const pw=el('pw').value.trim();
-  if(!/^[A-Za-z0-9]{16}$/.test(pw)){alert('Mật khẩu gồm đúng 16 chữ hoặc số.');return;}
+  if(!/^[A-Za-z0-9]{10,63}$/.test(pw)){alert('Mật khẩu gồm ít nhất 10 chữ hoặc số (tối đa 63).');return;}
   if(!confirm('Đổi mật khẩu?'))return;
   const ok=await send('password:'+pw,'Đã đổi mật khẩu.');
   if(ok)el('pw').value='';

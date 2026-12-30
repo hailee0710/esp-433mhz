@@ -5,6 +5,12 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 
 ---
 
+## 2026-12-30 — HA: expose domain `button` cho Google Assistant (manual Google Home setup)
+
+- Kiểm tra HA server `hailee-homeserver` (`/home/AppData/big-bear-home-assistant/config`): entry `smart_controller` đã thêm (host `192.168.5.87`, username `hailee`), các entity `button.living_room_quat_tran_*` đã có; `google_assistant` config entry source `import`, chỉ có `project_id: hlhs-home` (không có `service_account`, nên action `request_sync` báo `No configuration for request_sync available`).
+- Nguyên nhân Google Home không thấy nút mới: `configuration.yaml` `google_assistant.exposed_domains` chỉ có `light`, `switch`, `sensor` — **thiếu `button`** (mặc định HA cũng không gồm `button` dù `expose_by_default: true`).
+- Đã backup `configuration.yaml.bak.20261230-115749` rồi thêm dòng `- button` vào `exposed_domains` (diff chỉ 1 dòng). Chưa restart HA. User cần restart HA + nói "Ok Google, sync my devices" (hoặc thêm `service_account` JSON để dùng `google_assistant.request_sync`/`report_state`).
+
 ## 2026-12-30 — Mật khẩu 10–63 ký tự (cho ký tự đặc biệt) + đổi username, firmware c4.5, HA 0.5.1
 
 - Firmware `device/main/main.c`: `valid_password` thành ASCII 33..126 (chữ, số, ký tự đặc biệt; không dấu cách), `valid_username` 1..32 ASCII trừ `:` `"` `\`; thêm `username[33]` mặc định `admin` lưu NVS key `user` (fan_cfg/community), `rebuild_auth()` dùng `<username>:<password>`, `auth[160]`/`plain[104]`; action `user:<name>` lưu username + auth; `/state` thêm `user`; 401 body đổi thành `Unauthorized`; UART trả `USER:<name>\r\nKEY:<password>\r\n`.

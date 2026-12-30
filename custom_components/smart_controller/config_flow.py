@@ -9,7 +9,7 @@ from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, Tex
 from . import DOMAIN, Gateway
 
 
-class FanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class SmartControllerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input=None):

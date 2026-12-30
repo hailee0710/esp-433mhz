@@ -5,7 +5,7 @@
         "title": "Kết nối bộ điều khiển",
         "data": {
           "host": "IP của ESP32",
-          "password": "Mật khẩu web Bộ điều khiển thông minh"
+          "password": "Mật khẩu web của ESP"
         }
       }
     },

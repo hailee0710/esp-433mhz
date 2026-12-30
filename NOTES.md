@@ -5,6 +5,14 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 
 ---
 
+## 2026-12-30 — Đổi tên tích hợp HA generic `smart_controller` (0.5.0), chuẩn bị copy sang HA server
+
+- Đổi tên toàn bộ `vietphuong*` trong tích hợp Home Assistant: thư mục `custom_components/vietphuong_fan/` → `custom_components/smart_controller/`, domain `vietphuong_fan` → `smart_controller`, card `frontend/vietphuong-fan-card.js` → `frontend/smart-controller-card.js` (`custom:smart-controller-card`), thuộc tính entity `vietphuong_*` → `smart_controller_*` (gateway, device_id/name/type, button_id/name, kind, learned, hold_ms, holding, hold_remaining_ms), class `FanConfigFlow` → `SmartControllerConfigFlow`, cache `_vp_layout_cache` → `_layout_cache`.
+- Version tích hợp bump `0.5.0` (`manifest.json` + `CARD_VERSION`); manifest `documentation`/`issue_tracker`/`codeowners` trỏ `hailee0710/esp-433mhz` / `@hailee0710`; README, AGENTS, `dashboard-card.yaml`, `web/index.html` (link HACS + hướng dẫn chép thư mục) cập nhật; `vi.json` bỏ chữ "Bộ điều khiển thông minh" trong nhãn mật khẩu. NOTES lịch sử giữ nguyên.
+- Kiểm tra: `py_compile` 3 file .py trong `smart_controller`, `node --check` card JS, `json.tool`/`json.load` toàn bộ manifest/strings/translations pass; đã xóa `__pycache__`. Đã chuẩn bị sẵn bản copy tại `/tmp/opencode/ha-smart-controller/smart_controller/` + `smart_controller-0.5.0.zip`.
+- **Không copy trực tiếp được sang HA server**: `hailee-homeserver` (100.68.190.98) đã mở port 8123/445/139/8080/443 nhưng **port 22 đóng/refused** (tailscale ssh cũng báo connection refused), nên không SSH được. Cần user chép thư mục `smart_controller/` vào `/config/custom_components/` (xóa/tháo tích hợp cũ `vietphuong_fan` nếu có), restart HA, rồi thêm lại tích hợp bằng IP + mật khẩu ESP (domain đổi nên config entry cũ không còn dùng được).
+- **Còn mở**: copy sang HA server + thêm integration + card `custom:smart-controller-card`, kiểm tra hold/countdown trên HA; các thứ firmware chưa đổi (AP SSID `VP-Fan-Setup`, `vp_fan_community.bin`, header `X-Fan`, localStorage `vp-fan-theme`) vì cần build/nạp lại firmware nếu muốn đổi.
+
 ## 2026-12-29 — Nhãn Giữ (ms), theme đen trung tính, trạng thái Wi-Fi (c4.2 / HA 0.4.2)
 
 - Web ESP: ô thời gian giữ khi thêm nút có nhãn cố định **Giữ (ms)** (`label.hold-field`), giữ `step=100`.

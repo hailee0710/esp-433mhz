@@ -8,9 +8,9 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-DOMAIN = "vietphuong_fan"
+DOMAIN = "smart_controller"
 PLATFORMS = ["button"]
-CARD_VERSION = "0.4.2"
+CARD_VERSION = "0.5.0"
 DEVICE_MODELS = {"rf": "RF 433 MHz", "ir": "Hồng ngoại"}
 
 
@@ -19,8 +19,8 @@ async def async_setup(hass, config):
     from homeassistant.components import frontend
     from homeassistant.components.http import StaticPathConfig
 
-    url = "/vietphuong_fan/vietphuong-fan-card.js"
-    path = Path(__file__).parent / "frontend" / "vietphuong-fan-card.js"
+    url = "/smart_controller/smart-controller-card.js"
+    path = Path(__file__).parent / "frontend" / "smart-controller-card.js"
     try:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(url, str(path), False)]
@@ -107,7 +107,7 @@ def normalize_devices(state):
 def get_layout(coordinator):
     """Normalize and index the layout once per coordinator data snapshot."""
     data = coordinator.data
-    cached = getattr(coordinator, "_vp_layout_cache", None)
+    cached = getattr(coordinator, "_layout_cache", None)
     if cached is not None and cached[0] is data:
         return cached[1]
     devices = normalize_devices(data)
@@ -117,7 +117,7 @@ def get_layout(coordinator):
         for button in device["buttons"]:
             button_index[(device["id"], button["id"])] = (device, button)
     snapshot = (devices, device_index, button_index)
-    coordinator._vp_layout_cache = (data, snapshot)
+    coordinator._layout_cache = (data, snapshot)
     return snapshot
 
 

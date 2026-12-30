@@ -46,37 +46,37 @@ class SmartGatewayCard extends HTMLElement {
     if (!this._hass) return null;
     const entities = Object.values(this._hass.states);
     const gateway = this.config.host ||
-      entities.find((entity) => entity.attributes.vietphuong_gateway)
-        ?.attributes.vietphuong_gateway;
+      entities.find((entity) => entity.attributes.smart_controller_gateway)
+        ?.attributes.smart_controller_gateway;
     if (!gateway) return {gateway: null, devices: []};
-    const matching = entities.filter((entity) => entity.attributes.vietphuong_gateway === gateway);
+    const matching = entities.filter((entity) => entity.attributes.smart_controller_gateway === gateway);
     const devices = new Map();
     const ensure = (id, attributes) => {
       const key = String(id);
       if (!devices.has(key)) {
         devices.set(key, {
           id,
-          name: attributes.vietphuong_device_name || "Thiết bị",
-          type: attributes.vietphuong_device_type || "rf",
+          name: attributes.smart_controller_device_name || "Thiết bị",
+          type: attributes.smart_controller_device_type || "rf",
           buttons: [],
         });
       }
       const device = devices.get(key);
-      if (attributes.vietphuong_device_name) device.name = attributes.vietphuong_device_name;
-      if (attributes.vietphuong_device_type) device.type = attributes.vietphuong_device_type;
+      if (attributes.smart_controller_device_name) device.name = attributes.smart_controller_device_name;
+      if (attributes.smart_controller_device_type) device.type = attributes.smart_controller_device_type;
       return device;
     };
     for (const entity of matching) {
       const attributes = entity.attributes;
       if (!entity.entity_id.startsWith("button.") ||
-          attributes.vietphuong_device_id === undefined ||
-          attributes.vietphuong_button_id === undefined) continue;
-      const device = ensure(attributes.vietphuong_device_id, attributes);
+          attributes.smart_controller_device_id === undefined ||
+          attributes.smart_controller_button_id === undefined) continue;
+      const device = ensure(attributes.smart_controller_device_id, attributes);
       device.buttons.push({
         entity_id: entity.entity_id,
-        name: attributes.vietphuong_button_name || attributes.friendly_name || entity.entity_id,
-        hold_ms: Number(attributes.vietphuong_hold_ms || 0),
-        button_id: attributes.vietphuong_button_id,
+        name: attributes.smart_controller_button_name || attributes.friendly_name || entity.entity_id,
+        hold_ms: Number(attributes.smart_controller_hold_ms || 0),
+        button_id: attributes.smart_controller_button_id,
       });
     }
     const list = [...devices.values()].map((device) => {
@@ -117,7 +117,7 @@ class SmartGatewayCard extends HTMLElement {
     let anyHold = false;
     for (const entity of Object.values(this._hass.states)) {
       const attrs = entity.attributes || {};
-      if (attrs.vietphuong_holding && Number(attrs.vietphuong_hold_remaining_ms || 0) > 0) {
+      if (attrs.smart_controller_holding && Number(attrs.smart_controller_hold_remaining_ms || 0) > 0) {
         anyHold = true;
         break;
       }
@@ -128,9 +128,9 @@ class SmartGatewayCard extends HTMLElement {
   updateButton(button, anyHold = false) {
     const entity = this._hass?.states[button.dataset.entity];
     const attrs = entity?.attributes || {};
-    const learned = attrs.vietphuong_learned;
-    const remaining = Number(attrs.vietphuong_hold_remaining_ms || 0);
-    const holding = !!attrs.vietphuong_holding && remaining > 0;
+    const learned = attrs.smart_controller_learned;
+    const remaining = Number(attrs.smart_controller_hold_remaining_ms || 0);
+    const holding = !!attrs.smart_controller_holding && remaining > 0;
     const holdBadge = button.querySelector(".hold");
     if (holdBadge && button.dataset.holdMs) {
       holdBadge.textContent = holding
@@ -212,11 +212,11 @@ class SmartGatewayCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("vietphuong-fan-card")) customElements.define("vietphuong-fan-card", SmartGatewayCard);
+if (!customElements.get("smart-controller-card")) customElements.define("smart-controller-card", SmartGatewayCard);
 window.customCards = window.customCards || [];
-if (!window.customCards.some((card) => card.type === "vietphuong-fan-card")) {
+if (!window.customCards.some((card) => card.type === "smart-controller-card")) {
   window.customCards.push({
-    type: "vietphuong-fan-card",
+    type: "smart-controller-card",
     name: "Bộ điều khiển thông minh",
     description: "Điều khiển thiết bị RF 433 MHz và hồng ngoại",
   });

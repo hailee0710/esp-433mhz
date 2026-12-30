@@ -1,17 +1,17 @@
 {
-  "domain": "vietphuong_fan",
+  "domain": "smart_controller",
   "name": "Bộ điều khiển thông minh",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "config_flow": true,
   "iot_class": "local_polling",
   "dependencies": [
     "frontend",
     "http"
   ],
-  "documentation": "https://github.com/phuongtrangpt/fansmart",
-  "issue_tracker": "https://github.com/phuongtrangpt/fansmart/issues",
+  "documentation": "https://github.com/hailee0710/esp-433mhz",
+  "issue_tracker": "https://github.com/hailee0710/esp-433mhz/issues",
   "codeowners": [
-    "@phuongtrangpt"
+    "@hailee0710"
   ],
   "integration_type": "hub",
   "requirements": []

@@ -1,6 +1,6 @@
 # AGENTS.md — esp-433mhz (Bộ điều khiển thông minh)
 
-Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích hợp Home Assistant (`vietphuong_fan`, phát hành qua HACS). Nhánh `port/esp32c3` chạy trên ESP32-C3 SuperMini (4 MB flash, không PSRAM); nhánh `community/1.0` là bản ESP32-S3 N16R8. Firmware dùng ESP-IDF 5.5.
+Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích hợp Home Assistant (`smart_controller`, phát hành qua HACS). Nhánh `port/esp32c3` chạy trên ESP32-C3 SuperMini (4 MB flash, không PSRAM); nhánh `community/1.0` là bản ESP32-S3 N16R8. Firmware dùng ESP-IDF 5.5.
 
 ## Layout
 
@@ -18,11 +18,11 @@ Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích h�
   - `main/index.html` — UI nhúng vào firmware (sidebar cây, mobile drawer, dark mode)
   - `tests/test.c` — test logic chạy trên host, không cần phần cứng
 - `web/` — trang nạp USB/OTA cho C3 (`index.html`, `manifest.json`, `firmware/` prebuilt + `SHA256SUMS`)
-- `custom_components/vietphuong_fan/` — tích hợp Home Assistant
+- `custom_components/smart_controller/` — tích hợp Home Assistant
   - `__init__.py` — `Gateway` HTTP client, `DataUpdateCoordinator` (2 s poll), static card registration, `normalize_devices`, `sync_registries`
-  - `button.py` — dynamic command buttons from `/state.devices` (gửi `txbtn:<id>`, thuộc tính `vietphuong_kind`, `vietphuong_hold_ms`)
+  - `button.py` — dynamic command buttons from `/state.devices` (gửi `txbtn:<id>`, thuộc tính `smart_controller_kind`, `smart_controller_hold_ms`)
   - `config_flow.py` — IPv4 + web password, unique_id = host
-  - `frontend/vietphuong-fan-card.js` — bundled Lit-free custom card (plain JS, no build), hiển thị mọi thiết bị RF/IR
+  - `frontend/smart-controller-card.js` — bundled Lit-free custom card (plain JS, no build), hiển thị mọi thiết bị RF/IR
   - `strings.json` + `translations/{en,vi}.json`; `brand/` icons
 - `firmware/Alpha2.10/Fan-S3-N16R8-Alpha2.10-USB.zip` — archived USB installer for new S3 boards (do not modify casually)
 - `hacs.json`, `dashboard-card.yaml`, `README.md` (Vietnamese user docs)
@@ -37,14 +37,14 @@ Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích h�
 - Hold: `hold_ms>0` chạy task riêng phát liên tục đủ thời gian cho cả RAW32/fixed/IR, không chặn HTTP; cooldown RF 5 s tính từ lúc kết thúc; IR RX bị suspend trong lúc phát.
 - Backup mới magic `SGB3` version 3: `BackupHeader` + `Layout` + từng frame IR `{btn_id,n,pulses}`; kích thước tối đa `BACKUP_MAX_SIZE` (64 frame × 1024 xung) dùng chung cho backup/restore. Frame IR lưu key `ir<gen>_<btn_id>` theo `Layout.ir_gen`; restore ghi thế hệ mới, chỉ swap blob `layout` sau khi toàn bộ frame hợp lệ, lỗi thì xóa thế hệ mới và giữ nguyên layout cũ; backup cũ v2/raw không tương thích.
 - `tx_seq.h`: rolling counter RAW32 lưu theo button id (không theo index mảng), prune khi compact/xóa, reset khi học lại, clear khi restore. `ir_store.h`: lưu IR + layout trong một giao dịch NVS, rollback frame/layout cũ khi bất kỳ bước ghi/commit lỗi.
-- Restore và OTA bị từ chối khi đang hold (`tx_hold_active`) hoặc bận restore/backup/OTA; mọi action bị từ chối khi `ota_busy`. HA 0.4.1 trả `vietphuong_holding`/`vietphuong_hold_remaining_ms`, card khóa nút và hiển thị đếm ngược khi hold.
+- Restore và OTA bị từ chối khi đang hold (`tx_hold_active`) hoặc bận restore/backup/OTA; mọi action bị từ chối khi `ota_busy`. HA trả `smart_controller_holding`/`smart_controller_hold_remaining_ms`, card khóa nút và hiển thị đếm ngược khi hold.
 - Trang web ESP (`device/main/index.html`): sidebar trái dạng cây (Thiết bị → thiết bị/nút; Cài đặt), drawer mobile ≤900px, dark mode lưu `localStorage` key `vp-fan-theme`; thêm thiết bị chỉ chọn RF/IR, nút tên tự do + hold ms, badge kind/giữ 3s.
 
 ## Version bump checklist
 
 - Firmware: `device/main/board.h` (`VERSION`) and `device/CMakeLists.txt` (`PROJECT_VER`).
 - Web flasher: `web/manifest.json` version, `web/index.html` header, `README.md` title.
-- HA integration: `custom_components/vietphuong_fan/manifest.json` (source of truth), README title, and the card cache-buster `frontend.add_extra_js_url(hass, f"{url}?v=...")` in `__init__.py`.
+- HA integration: `custom_components/smart_controller/manifest.json` (source of truth), README title, and the card cache-buster `frontend.add_extra_js_url(hass, f"{url}?v=...")` in `__init__.py`.
 - After changing firmware, rebuild prebuilt files in `web/firmware/` and regenerate `SHA256SUMS`.
 
 ## Build and test
@@ -56,7 +56,7 @@ Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích h�
 ## Conventions and gotchas
 
 - Keep display strings and user docs in Vietnamese; add translation keys to both `en.json` and `vi.json` (and `strings.json`).
-- Card reads entities by custom attributes (`vietphuong_gateway`, `vietphuong_fan`, `vietphuong_field`, `vietphuong_command`) — renaming these breaks the card.
+- Card reads entities by custom attributes (`smart_controller_gateway`, `smart_controller_device_id`, `smart_controller_button_id`, `smart_controller_button_name`, `smart_controller_device_name`, `smart_controller_device_type`, `smart_controller_kind`, `smart_controller_learned`, `smart_controller_hold_ms`, `smart_controller_holding`, `smart_controller_hold_remaining_ms`) — renaming these breaks the card.
 - Card JS is served from `frontend/` via Home Assistant static path; no bundling, edit directly.
 - OTA validates `chip_id`; never flash an S3 image to C3 or vice versa.
 - Firmware ZIP contains `merged.bin` at 0x0: only for new ESP32-S3 N16R8 boards, wipes NVS/Wi-Fi config, never for OTA.

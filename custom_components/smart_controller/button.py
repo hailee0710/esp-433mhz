@@ -51,10 +51,10 @@ class GatewayButton(CoordinatorEntity, ButtonEntity):
     def extra_state_attributes(self):
         dev, button = self._current()
         attributes = {
-            "vietphuong_gateway": self._entry.data["host"],
-            "vietphuong_device_id": self._dev_id,
-            "vietphuong_button_id": self._btn_id,
-            "vietphuong_button_name": button["name"] if button else self._fallback_name,
+            "smart_controller_gateway": self._entry.data["host"],
+            "smart_controller_device_id": self._dev_id,
+            "smart_controller_button_id": self._btn_id,
+            "smart_controller_button_name": button["name"] if button else self._fallback_name,
         }
         if dev and button:
             state = self.coordinator.data or {}
@@ -65,13 +65,13 @@ class GatewayButton(CoordinatorEntity, ButtonEntity):
                 hold_btn, hold_ms = 0, 0
             holding = hold_btn == self._btn_id and hold_ms > 0
             attributes.update({
-                "vietphuong_device_name": dev["name"],
-                "vietphuong_device_type": dev["type"],
-                "vietphuong_kind": button.get("kind", "none"),
-                "vietphuong_learned": button.get("learned", False),
-                "vietphuong_hold_ms": int(button.get("hold_ms", 0) or 0),
-                "vietphuong_holding": holding,
-                "vietphuong_hold_remaining_ms": hold_ms if holding else 0,
+                "smart_controller_device_name": dev["name"],
+                "smart_controller_device_type": dev["type"],
+                "smart_controller_kind": button.get("kind", "none"),
+                "smart_controller_learned": button.get("learned", False),
+                "smart_controller_hold_ms": int(button.get("hold_ms", 0) or 0),
+                "smart_controller_holding": holding,
+                "smart_controller_hold_remaining_ms": hold_ms if holding else 0,
             })
         return attributes
 

@@ -10,7 +10,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 DOMAIN = "smart_controller"
 PLATFORMS = ["button"]
-CARD_VERSION = "0.5.0"
+CARD_VERSION = "0.5.1"
 DEVICE_MODELS = {"rf": "RF 433 MHz", "ir": "Hồng ngoại"}
 
 
@@ -36,10 +36,10 @@ async def async_setup(hass, config):
 class Gateway:
     """Authenticated access to the ESP web API."""
 
-    def __init__(self, hass, host, password):
+    def __init__(self, hass, host, username, password):
         self.session = async_get_clientsession(hass)
         self.base = f"http://{host}"
-        self.auth = BasicAuth("admin", password)
+        self.auth = BasicAuth(username or "admin", password)
         self.timeout = ClientTimeout(total=5)
 
     async def state(self):
@@ -191,7 +191,7 @@ def sync_registries(hass, entry, devices):
 
 
 async def async_setup_entry(hass, entry):
-    gateway = Gateway(hass, entry.data["host"], entry.data["password"])
+    gateway = Gateway(hass, entry.data["host"], entry.data.get("username", "admin"), entry.data["password"])
 
     async def update():
         try:

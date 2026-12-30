@@ -32,20 +32,36 @@
 #include <stdarg.h>
 #include <stdlib.h>
 extern const char ui[] asm("_binary_index_html_start");
-static char auth[128]="Basic ",key[64];
+static char auth[160]="Basic ",key[64],username[33]="admin";
 #define PASS_MIN 10
 #define PASS_MAX 63
+#define USER_MIN 1
+#define USER_MAX 32
 static bool valid_password(const char *s){
     size_t n=strlen(s);
-    return n>=PASS_MIN && n<=PASS_MAX && strspn(s,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==n;
+    if(n<PASS_MIN || n>PASS_MAX)return false;
+    for(size_t i=0;i<n;i++)if((unsigned char)s[i]<33||(unsigned char)s[i]>126)return false;
+    return true;
 }
-static void set_key(const char *s){
-    strncpy(key,s,PASS_MAX);key[PASS_MAX]=0;
-    char plain[80];size_t len=0;
-    snprintf(plain,sizeof plain,"admin:%s",key);
+static bool valid_username(const char *s){
+    size_t n=strlen(s);
+    if(n<USER_MIN || n>USER_MAX)return false;
+    for(size_t i=0;i<n;i++){
+        unsigned char c=(unsigned char)s[i];
+        if(c<33||c>126||c==':'||c=='"'||c=='\\')return false;
+    }
+    return true;
+}
+static void rebuild_auth(void){
+    char plain[104];size_t len=0;
+    snprintf(plain,sizeof plain,"%s:%s",username,key);
     memset(auth+6,0,sizeof(auth)-6);
     mbedtls_base64_encode((unsigned char*)auth+6,sizeof(auth)-7,&len,(unsigned char*)plain,strlen(plain));
     auth[6+len]=0;
+}
+static void set_key(const char *s){
+    strncpy(key,s,PASS_MAX);key[PASS_MAX]=0;
+    rebuild_auth();
 }
 static int tries;
 static volatile bool linked,configured;
@@ -444,13 +460,23 @@ static const char *action(char *body){
     if(!strncmp(body,"password:",9)){
         const char *s=body+9;
         if(!valid_password(s))
-            return "Dùng ít nhất 10 chữ hoặc số (tối đa 63).";
+            return "Dùng ít nhất 10 ký tự chữ, số hoặc ký tự đặc biệt (tối đa 63, không dấu cách).";
         wifi_config_t ap={0};
         if(esp_wifi_get_config(WIFI_IF_AP,&ap)!=ESP_OK)return "Lỗi đọc AP.";
         memset(ap.ap.password,0,sizeof ap.ap.password);
         strncpy((char*)ap.ap.password,s,PASS_MAX);
         if(esp_wifi_set_config(WIFI_IF_AP,&ap)!=ESP_OK)return "Lỗi lưu AP.";
         set_key(s);
+        return "OK";
+    }
+    if(!strncmp(body,"user:",5)){
+        const char *s=body+5;
+        if(!valid_username(s))
+            return "Tên đăng nhập 1–32 ký tự ASCII, không dấu cách, dấu hai chấm, nháy kép hoặc gạch chéo ngược.";
+        if(nvs_set_str(store,"user",s)!=ESP_OK||nvs_commit(store)!=ESP_OK)
+            return "Lỗi lưu tên đăng nhập.";
+        strcpy(username,s);
+        rebuild_auth();
         return "OK";
     }
     return "Lệnh không hợp lệ.";
@@ -665,7 +691,7 @@ static esp_err_t handle(httpd_req_t *r){
     if(httpd_req_get_hdr_value_str(r,"Authorization",h,sizeof h)!=ESP_OK||strcmp(h,auth)){
         httpd_resp_set_status(r,"401 Unauthorized");
         httpd_resp_set_hdr(r,"WWW-Authenticate","Basic realm=\"Device\"");
-        return httpd_resp_sendstr(r,"admin");
+        return httpd_resp_sendstr(r,"Unauthorized");
     }
     if(!strcmp(r->uri,"/"))return httpd_resp_sendstr(r,ui);
     if(!strcmp(r->uri,"/ota"))return receive_ota(r);
@@ -719,9 +745,9 @@ static esp_err_t handle(httpd_req_t *r){
     int len=0;
     json_append(json,16384,&len,
         "{\"listening\":%s,\"ir_ready\":%s,\"learning\":%d,\"pending\":%d,"
-        "\"tx_hold_btn\":%d,\"tx_hold_ms\":%d,\"devices\":[",
+        "\"tx_hold_btn\":%d,\"tx_hold_ms\":%d,\"user\":\"%s\",\"devices\":[",
         (active&&ready&&!ioerr)?"true":"false",ir_ready?"true":"false",
-        learning,pending,hold_btn,hold_ms);
+        learning,pending,hold_btn,hold_ms,username);
     bool first_dev=true;
     for(int i=0;i<MAX_DEVICES;i++){
         const LayoutDevice *d=&layout.devices[i];
@@ -762,6 +788,9 @@ void app_main(void){
     provision();
     ESP_ERROR_CHECK(nvs_flash_init_partition("fan_cfg"));
     ESP_ERROR_CHECK(nvs_open_from_partition("fan_cfg","community",NVS_READWRITE,&store));
+    size_t user_len=sizeof username;
+    if(nvs_get_str(store,"user",username,&user_len)!=ESP_OK||!valid_username(username))strcpy(username,"admin");
+    rebuild_auth();
     size_t layout_len=sizeof layout;
     if(!(nvs_get_blob(store,"layout",&layout,&layout_len)==ESP_OK&&
          layout_len==sizeof layout&&valid_layout(&layout))){
@@ -826,7 +855,8 @@ void app_main(void){
         }
         uint8_t ch;
         if(uart_read_bytes(0,&ch,1,pdMS_TO_TICKS(250))==1&&ch=='K'){
-            uart_write_bytes(0,key,strlen(key));uart_write_bytes(0,"\r\n",2);
+            uart_write_bytes(0,"USER:",5);uart_write_bytes(0,username,strlen(username));
+            uart_write_bytes(0,"\r\nKEY:",6);uart_write_bytes(0,key,strlen(key));uart_write_bytes(0,"\r\n",2);
         }
         if(configured&&!linked&&esp_timer_get_time()>next){
             esp_wifi_connect();tries++;next=esp_timer_get_time()+(10000000LL<<(tries<4?tries:3));

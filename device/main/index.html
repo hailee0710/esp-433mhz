@@ -205,7 +205,7 @@ details summary{font-weight:700;cursor:pointer}
           <ul class="tree-children" role="group">
             <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="status">Trạng thái</button></li>
             <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="wifi">Wi-Fi 2,4 GHz</button></li>
-            <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="password">Đổi mật khẩu</button></li>
+            <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="password">Đổi đăng nhập</button></li>
             <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="backup">Sao lưu &amp; khôi phục</button></li>
             <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="ota">Cập nhật OTA</button></li>
             <li role="treeitem"><button class="tree-link leaf" type="button" data-nav="settings" data-section="info">Thông tin thiết bị</button></li>
@@ -275,9 +275,11 @@ details summary{font-weight:700;cursor:pointer}
         <p class="small">Sau khi kết nối, ghi lại IP mới của thiết bị để thêm vào Home Assistant.</p>
       </details>
       <details id="settings-password">
-        <summary>Đổi mật khẩu</summary>
-        <p class="small">Mật khẩu mới dùng chung cho điểm truy cập Wi-Fi cấu hình và trang quản trị. Cập nhật lại mật khẩu trong Home Assistant sau khi đổi.</p>
-        <input id="pw" type="password" placeholder="Ít nhất 10 chữ hoặc số" minlength="10" maxlength="63" autocomplete="new-password">
+        <summary>Đổi tên đăng nhập và mật khẩu</summary>
+        <p class="small">Tên đăng nhập mới dùng cho trang quản trị và Home Assistant (1–32 ký tự ASCII, không dấu cách, dấu hai chấm, nháy kép hoặc gạch chéo ngược). Mật khẩu mới dùng chung cho điểm truy cập Wi-Fi cấu hình và trang quản trị, gồm ít nhất 10 ký tự chữ, số hoặc ký tự đặc biệt (tối đa 63, không dấu cách). Cập nhật lại thông tin đăng nhập trong Home Assistant sau khi đổi.</p>
+        <input id="user" placeholder="Tên đăng nhập" maxlength="32" autocomplete="username" oninput="this.dataset.touched='1'">
+        <button onclick="changeUser()">Đổi tên đăng nhập</button>
+        <input id="pw" type="password" placeholder="Mật khẩu mới: ít nhất 10 ký tự (có thể dùng ký tự đặc biệt)" minlength="10" maxlength="63" autocomplete="new-password">
         <button onclick="changePassword()">Đổi mật khẩu</button>
       </details>
       <details id="settings-backup">
@@ -659,6 +661,8 @@ function updateHint(){
 }
 function updateSettings(){
   if(!state)return;
+  const userInput=el('user');
+  if(userInput&&!userInput.dataset.touched&&document.activeElement!==userInput)userInput.value=state.user||'admin';
   const holding=(state.tx_hold_btn||0)>0&&(state.tx_hold_ms||0)>0;
   el('head-status').textContent=holding
     ?'Đang phát lệnh…'
@@ -680,12 +684,19 @@ async function connectWifi(){
   if(!ssid){alert('Nhập tên Wi-Fi.');return;}
   await send('wifi\n'+ssid+'\n'+pass,'Đã lưu Wi-Fi.');
 }
+async function changeUser(){
+  const user=el('user').value.trim();
+  if(!/^[\x21-\x7E]{1,32}$/.test(user)||/[:"\\]/.test(user)){alert('Tên đăng nhập 1–32 ký tự ASCII, không dấu cách, dấu hai chấm, nháy kép hoặc gạch chéo ngược.');return;}
+  if(!confirm('Đổi tên đăng nhập thành "'+user+'"?'))return;
+  const ok=await send('user:'+user,'Đã đổi tên đăng nhập.');
+  if(ok){el('user').dataset.touched='1';alert('Đã đổi tên đăng nhập. Trình duyệt sẽ hỏi đăng nhập lại.');location.reload();}
+}
 async function changePassword(){
   const pw=el('pw').value.trim();
-  if(!/^[A-Za-z0-9]{10,63}$/.test(pw)){alert('Mật khẩu gồm ít nhất 10 chữ hoặc số (tối đa 63).');return;}
+  if(!/^[\x21-\x7E]{10,63}$/.test(pw)){alert('Mật khẩu gồm ít nhất 10 ký tự chữ, số hoặc ký tự đặc biệt (tối đa 63, không dấu cách).');return;}
   if(!confirm('Đổi mật khẩu?'))return;
   const ok=await send('password:'+pw,'Đã đổi mật khẩu.');
-  if(ok)el('pw').value='';
+  if(ok){el('pw').value='';alert('Đã đổi mật khẩu. Trình duyệt sẽ hỏi đăng nhập lại.');location.reload();}
 }
 async function uploadFile(inputId,path,okMessage){
   if(busy)return;

@@ -17,7 +17,7 @@ class SmartControllerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input:
             try:
                 host = str(ipaddress.IPv4Address(user_input["host"].strip()))
-                await Gateway(self.hass, host, user_input["password"]).state()
+                await Gateway(self.hass, host, user_input["username"].strip(), user_input["password"]).state()
             except ClientResponseError as error:
                 errors["base"] = "invalid_auth" if error.status in (401, 403) else "cannot_connect"
             except (ClientError, ValueError, TimeoutError):
@@ -27,10 +27,10 @@ class SmartControllerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
                     title=f"Bộ điều khiển ({host})",
-                    data={"host": host, "password": user_input["password"]},
+                    data={"host": host, "username": user_input["username"].strip(), "password": user_input["password"]},
                 )
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema({vol.Required("host"): str, vol.Required("password"): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))}),
+            data_schema=vol.Schema({vol.Required("host"): str, vol.Required("username", default="admin"): str, vol.Required("password"): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))}),
             errors=errors,
         )

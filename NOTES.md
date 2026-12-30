@@ -5,6 +5,15 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 
 ---
 
+## 2026-12-30 — Mật khẩu 10–63 ký tự (cho ký tự đặc biệt) + đổi username, firmware c4.5, HA 0.5.1
+
+- Firmware `device/main/main.c`: `valid_password` thành ASCII 33..126 (chữ, số, ký tự đặc biệt; không dấu cách), `valid_username` 1..32 ASCII trừ `:` `"` `\`; thêm `username[33]` mặc định `admin` lưu NVS key `user` (fan_cfg/community), `rebuild_auth()` dùng `<username>:<password>`, `auth[160]`/`plain[104]`; action `user:<name>` lưu username + auth; `/state` thêm `user`; 401 body đổi thành `Unauthorized`; UART trả `USER:<name>\r\nKEY:<password>\r\n`.
+- Web ESP `device/main/index.html`: mục Cài đặt "Đổi tên đăng nhập và mật khẩu" (input `user` + `pw`, `changeUser()`/`changePassword()`, validate username/password mới, prefill username từ `state.user`, reload sau khi đổi để trình duyệt hỏi lại đăng nhập). Trang nạp `web/index.html`: BETA 13, đọc `USER:` + `KEY:` từ UART, hiển thị `tên / mật khẩu`.
+- Version: firmware/web `1.0.0-community-c4.5`, manifest `1.0.0-c4.5`; prebuilt `community-ota.bin` sha `a45cbfeb…`, `community-usb.bin` sha `5e353111…`, `SHA256SUMS`; README/AGENTS cập nhật protocol (BasicAuth username, action `user:`, `/state.user`).
+- HA integration `smart_controller` **0.5.1**: `Gateway(hass, host, username, password)` BasicAuth theo username; `config_flow` thêm trường `username` mặc định `admin`, lưu `data.username`; `async_setup_entry` fallback `entry.data.get("username","admin")`; strings/translations/en/vi thêm nhãn username + sửa thông báo `invalid_auth`; `CARD_VERSION`/manifest 0.5.1.
+- Verify: host GCC UBSan pass; `py_compile` HA + `node --check` card + JSON load pass; build Docker ESP-IDF 5.5 (`0xf43b0`, 45% trống); flash esptool Docker vào `/dev/ttyACM1` cả `ota_0` 0x10000 + `ota_1` 0x1d0000 (`Hash of data verified`), giữ NVS/Wi-Fi/layout; ESP lên mạng, `192.168.5.87/state` HTTP 401, ping OK. Đã copy toàn bộ `custom_components/smart_controller` 0.5.1 sang `hailee-homeserver:/home/AppData/big-bear-home-assistant/config/custom_components/` qua SSH askpass, 6 file sha khớp local; chưa restart HA.
+- **Còn mở**: user restart HA, thêm/cập nhật tích hợp `smart_controller` bằng IP + username + mật khẩu ESP (nếu đã tạo entry cũ không có username thì mặc định `admin`, nên xóa/thêm lại nếu đổi username), thử đổi mật khẩu có ký tự đặc biệt + đổi username trên web ESP, kiểm tra UART đọc `tên / mật khẩu` ở trang nạp.
+
 ## 2026-12-30 — Mật khẩu web tối thiểu 10 ký tự, firmware c4.3 build + flash C3
 
 - `device/main/main.c`: thêm `PASS_MIN=10`, `PASS_MAX=63`, `valid_password()` (chữ/số), `set_key()`; đổi action `password:` từ đúng 16 → 10..63 ký tự; boot kiểm tra AP password hợp lệ thay vì `!=16` (giữ nguyên mật khẩu 16 ký tự hiện có); nới `auth[128]`, `key[64]`, `plain[80]`, header auth `h[160]`; in key UART `strlen(key)` thay vì 16 byte.

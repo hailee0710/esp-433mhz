@@ -21,7 +21,7 @@ Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích h�
 - `custom_components/smart_controller/` — tích hợp Home Assistant
   - `__init__.py` — `Gateway` HTTP client, `DataUpdateCoordinator` (2 s poll), static card registration, `normalize_devices`, `sync_registries`
   - `button.py` — dynamic command buttons from `/state.devices` (gửi `txbtn:<id>`, thuộc tính `smart_controller_kind`, `smart_controller_hold_ms`)
-  - `config_flow.py` — IPv4 + web password, unique_id = host
+  - `config_flow.py` — IPv4 + username + web password, unique_id = host
   - `frontend/smart-controller-card.js` — bundled Lit-free custom card (plain JS, no build), hiển thị mọi thiết bị RF/IR
   - `strings.json` + `translations/{en,vi}.json`; `brand/` icons
 - `firmware/Alpha2.10/Fan-S3-N16R8-Alpha2.10-USB.zip` — archived USB installer for new S3 boards (do not modify casually)
@@ -29,10 +29,10 @@ Repo gồm firmware ESP32 + CC1101 433 MHz gateway, trang nạp web và tích h�
 
 ## Gateway protocol
 
-- Base `http://<ip>`, HTTP only, BasicAuth `admin:<password>`, 5 s timeout, `allow_redirects=False`
-- `GET /state` → JSON `{listening, ir_ready, learning, pending, tx_hold_btn, tx_hold_ms, devices:[{id,name,type:"rf"|"ir",buttons:[{id,name,kind:"none"|"raw32"|"ev1527"|"pt2262"|"ir",learned,hold_ms}]}], notice, ip, wifi, version}`. `learning`/`pending` là button id (hoặc -1); `tx_hold_btn`/`tx_hold_ms` báo lệnh đang phát hold và thời gian còn lại; `wifi` là SSID STA đã cấu hình.
+- Base `http://<ip>`, HTTP only, BasicAuth `<username>:<password>` (username mặc định `admin`, đổi được qua action `user:<name>` lưu NVS key `user`), 5 s timeout, `allow_redirects=False`
+- `GET /state` → JSON `{listening, ir_ready, learning, pending, tx_hold_btn, tx_hold_ms, user, devices:[{id,name,type:"rf"|"ir",buttons:[{id,name,kind:"none"|"raw32"|"ev1527"|"pt2262"|"ir",learned,hold_ms}]}], notice, ip, wifi, version}`. `learning`/`pending` là button id (hoặc -1); `tx_hold_btn`/`tx_hold_ms` báo lệnh đang phát hold và thời gian còn lại; `wifi` là SSID STA đã cấu hình.
 - `POST /action` with header `X-Fan: 1`; non-200 raises `ValueError` with response text. Mọi action bị từ chối khi `tx_hold_active`/restoring/backing_up.
-- Actions: `adddev:<rf|ir>:<name>`, `namedev:<id>:<name>`, `deldev:<id>`, `addbtn:<dev>:<hold_ms>:<name>` (hold_ms 0..10000), `namebtn:<id>:<name>`, `holdbtn:<id>:<ms>`, `delbtn:<id>`, `learnbtn:<id>`, `txbtn:<id>`, `save`, `cancel`, `wifi\n<ssid>\n<pass>`, `password:<16 ký tự>`.
+- Actions: `user:<name>`, `password:<10..63 ký tự ASCII in được>`, `adddev:<rf|ir>:<name>`, `namedev:<id>:<name>`, `deldev:<id>`, `addbtn:<dev>:<hold_ms>:<name>` (hold_ms 0..10000), `namebtn:<id>:<name>`, `holdbtn:<id>:<ms>`, `delbtn:<id>`, `learnbtn:<id>`, `txbtn:<id>`, `save`, `cancel`, `wifi\n<ssid>\n<pass>`.
 - Thiết bị RF học tự nhận RAW32 (checksum 5/8/9/10, rolling `rf_next_code`) hoặc fixed 24-bit EV1527/PT2262; thiết bị IR học frame thô. Mỗi nút lưu riêng `kind/code/unit/hold_ms`; frame IR lưu NVS key `ir<gen>_<button_id>`.
 - Hold: `hold_ms>0` chạy task riêng phát liên tục đủ thời gian cho cả RAW32/fixed/IR, không chặn HTTP; cooldown RF 5 s tính từ lúc kết thúc; IR RX bị suspend trong lúc phát.
 - Backup mới magic `SGB3` version 3: `BackupHeader` + `Layout` + từng frame IR `{btn_id,n,pulses}`; kích thước tối đa `BACKUP_MAX_SIZE` (64 frame × 1024 xung) dùng chung cho backup/restore. Frame IR lưu key `ir<gen>_<btn_id>` theo `Layout.ir_gen`; restore ghi thế hệ mới, chỉ swap blob `layout` sau khi toàn bộ frame hợp lệ, lỗi thì xóa thế hệ mới và giữ nguyên layout cũ; backup cũ v2/raw không tương thích.

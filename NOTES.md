@@ -14,6 +14,16 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 - **Copy sang HA server qua SSH (2026-12-30)**: login `hailee@hailee-homeserver` bằng mật khẩu hỏi qua zenity askpass `~/.local/bin/askpass-ssh.sh` (mật khẩu không in ra/không lưu). HA config nằm ở host path `/home/AppData/big-bear-home-assistant/config` (container Docker `big-bear-home-assistant`, port 8123); trước đó không có `custom_components` và không có config entry `vietphuong_fan`. Đã tar-pipe `smart_controller/` vào `config/custom_components/smart_controller/` (8 file: 4 py/json + strings/translations + frontend JS), `sha256sum` 5 file chính khớp bản local. User `hailee` không thuộc group docker nên restart container cần sudo/UI HA — chưa restart.
 - **Còn mở**: restart HA (Settings → System → Restart hoặc `sudo docker restart big-bear-home-assistant`), thêm tích hợp "Bộ điều khiển thông minh" (`smart_controller`) bằng IP + mật khẩu ESP, thẻ `custom:smart-controller-card`, kiểm tra hold/countdown. Các thứ firmware chưa đổi (AP SSID `VP-Fan-Setup`, `vp_fan_community.bin`, header `X-Fan`, localStorage `vp-fan-theme`) vì cần build/nạp lại firmware nếu muốn đổi.
 
+## 2026-12-29 — Nhãn Giữ (ms), theme đen trung tính, trạng thái Wi-Fi (c4.2 / HA 0.4.2)
+
+- Web ESP: ô thời gian giữ khi thêm nút có nhãn cố định **Giữ (ms)** (`label.hold-field`), giữ `step=100`.
+- Bảng màu web ESP chuyển hẳn sang đen/trắng/xám trung tính cho cả light/dark (bỏ teal/xanh); dark `--bg #0a0a0a`, `color-scheme: dark`, nút chính trắng chữ đen; badge learned xám, cảnh báo giữ vàng nhạt/đỏ nhạt. Trang nạp `web/index.html` cũng đổi sang đen/trắng/xám; card HA 0.4.2 nền đen `#0a0a0a`, bỏ navy/gold.
+- `/state` thêm `wifi` (SSID STA đã cấu hình, escape JSON); thẻ Trạng thái trong Cài đặt thêm ô **Wi-Fi** (`#st-wifi`, rỗng hiển thị "Chưa cấu hình").
+- Test UI kiểm tra nhãn `Giữ (ms)`, nền dark `rgb(10, 10, 10)` và `#st-wifi=Hailee`.
+- Build Docker C3 sạch (`0xf3af0`, 46% trống), cập nhật prebuilt + `SHA256SUMS`; nạp cả 2 slot OTA, boot log `1.0.0-community-c4.2`, WiFi `192.168.5.87` HTTP 401. Layout `LAY3`/backup v3 giữ nguyên từ c4.1.
+- **Phát hành**: commit `dbad09c` (`Generic RF/IR devices with free-form buttons, hold_ms, backup v3, review fixes (c4.2, HA 0.4.2)`) trên `port/esp32c3`, đã push `origin/port/esp32c3` (`34d1bcd..dbad09c`). `origin/main` vẫn là bản cũ `0.2.12` (lịch sử tách nhánh: `main` 1 commit lệch, `port/esp32c3` 13 commit lệch); muốn HACS thấy integration 0.4.2 phải merge/cherry-pick lên `main` hoặc trỏ HACS sang nhánh/release mới, hoặc copy `custom_components/vietphuong_fan/` vào HA server.
+- **Còn mở**: tạo lại thiết bị/nút và học mã trên web ESP (layout mới), kiểm chứng giữ 3s nút Đảo chiều trên quạt thật, backup/restore v3 trên mạch, cập nhật HA 0.4.2 và kiểm tra hold/countdown trên HA (`hailee-homeserver` 8123).
+
 ---
 
 ## 2026-12-29 — Fix review: tx_seq theo id, IR atomic, restore thế hệ, backup max, chặn hold/OTA, HA hold (c4.1)

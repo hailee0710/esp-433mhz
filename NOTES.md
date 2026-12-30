@@ -5,23 +5,14 @@ Mỗi mục ghi rõ **bối cảnh → đã làm → verify → còn mở**.
 
 ---
 
-## 2026-12-30 — Đổi tên tích hợp HA generic `smart_controller` (0.5.0), chuẩn bị copy sang HA server
+## 2026-12-30 — Đổi tên tích hợp HA generic `smart_controller` (0.5.0), đã push và copy sang HA server
 
 - Đổi tên toàn bộ `vietphuong*` trong tích hợp Home Assistant: thư mục `custom_components/vietphuong_fan/` → `custom_components/smart_controller/`, domain `vietphuong_fan` → `smart_controller`, card `frontend/vietphuong-fan-card.js` → `frontend/smart-controller-card.js` (`custom:smart-controller-card`), thuộc tính entity `vietphuong_*` → `smart_controller_*` (gateway, device_id/name/type, button_id/name, kind, learned, hold_ms, holding, hold_remaining_ms), class `FanConfigFlow` → `SmartControllerConfigFlow`, cache `_vp_layout_cache` → `_layout_cache`.
 - Version tích hợp bump `0.5.0` (`manifest.json` + `CARD_VERSION`); manifest `documentation`/`issue_tracker`/`codeowners` trỏ `hailee0710/esp-433mhz` / `@hailee0710`; README, AGENTS, `dashboard-card.yaml`, `web/index.html` (link HACS + hướng dẫn chép thư mục) cập nhật; `vi.json` bỏ chữ "Bộ điều khiển thông minh" trong nhãn mật khẩu. NOTES lịch sử giữ nguyên.
-- Kiểm tra: `py_compile` 3 file .py trong `smart_controller`, `node --check` card JS, `json.tool`/`json.load` toàn bộ manifest/strings/translations pass; đã xóa `__pycache__`. Đã chuẩn bị sẵn bản copy tại `/tmp/opencode/ha-smart-controller/smart_controller/` + `smart_controller-0.5.0.zip`.
-- **Không copy trực tiếp được sang HA server**: `hailee-homeserver` (100.68.190.98) đã mở port 8123/445/139/8080/443 nhưng **port 22 đóng/refused** (tailscale ssh cũng báo connection refused), nên không SSH được. Cần user chép thư mục `smart_controller/` vào `/config/custom_components/` (xóa/tháo tích hợp cũ `vietphuong_fan` nếu có), restart HA, rồi thêm lại tích hợp bằng IP + mật khẩu ESP (domain đổi nên config entry cũ không còn dùng được).
-- **Còn mở**: copy sang HA server + thêm integration + card `custom:smart-controller-card`, kiểm tra hold/countdown trên HA; các thứ firmware chưa đổi (AP SSID `VP-Fan-Setup`, `vp_fan_community.bin`, header `X-Fan`, localStorage `vp-fan-theme`) vì cần build/nạp lại firmware nếu muốn đổi.
-
-## 2026-12-29 — Nhãn Giữ (ms), theme đen trung tính, trạng thái Wi-Fi (c4.2 / HA 0.4.2)
-
-- Web ESP: ô thời gian giữ khi thêm nút có nhãn cố định **Giữ (ms)** (`label.hold-field`), giữ `step=100`.
-- Bảng màu web ESP chuyển hẳn sang đen/trắng/xám trung tính cho cả light/dark (bỏ teal/xanh); dark `--bg #0a0a0a`, `color-scheme: dark`, nút chính trắng chữ đen; badge learned xám, cảnh báo giữ vàng nhạt/đỏ nhạt. Trang nạp `web/index.html` cũng đổi sang đen/trắng/xám; card HA 0.4.2 nền đen `#0a0a0a`, bỏ navy/gold.
-- `/state` thêm `wifi` (SSID STA đã cấu hình, escape JSON); thẻ Trạng thái trong Cài đặt thêm ô **Wi-Fi** (`#st-wifi`, rỗng hiển thị "Chưa cấu hình").
-- Test UI kiểm tra nhãn `Giữ (ms)`, nền dark `rgb(10, 10, 10)` và `#st-wifi=Hailee`.
-- Build Docker C3 sạch (`0xf3af0`, 46% trống), cập nhật prebuilt + `SHA256SUMS`; nạp cả 2 slot OTA, boot log `1.0.0-community-c4.2`, WiFi `192.168.5.87` HTTP 401. Layout `LAY3`/backup v3 giữ nguyên từ c4.1.
-- **Phát hành**: commit `dbad09c` (`Generic RF/IR devices with free-form buttons, hold_ms, backup v3, review fixes (c4.2, HA 0.4.2)`) trên `port/esp32c3`, đã push `origin/port/esp32c3` (`34d1bcd..dbad09c`). `origin/main` vẫn là bản cũ `0.2.12` (lịch sử tách nhánh: `main` 1 commit lệch, `port/esp32c3` 13 commit lệch); muốn HACS thấy integration 0.4.2 phải merge/cherry-pick lên `main` hoặc trỏ HACS sang nhánh/release mới, hoặc copy `custom_components/vietphuong_fan/` vào HA server.
-- **Còn mở**: tạo lại thiết bị/nút và học mã trên web ESP (layout mới), kiểm chứng giữ 3s nút Đảo chiều trên quạt thật, backup/restore v3 trên mạch, cập nhật HA 0.4.2 và kiểm tra hold/countdown trên HA (`hailee-homeserver` 8123).
+- Kiểm tra: `py_compile` 3 file .py trong `smart_controller`, `node --check` card JS, `json.tool`/`json.load` toàn bộ manifest/strings/translations pass; đã xóa `__pycache__`. Bản copy chuẩn bị tại `/tmp/opencode/ha-smart-controller/smart_controller/` + `smart_controller-0.5.0.zip`.
+- **Commit/push**: `20f1286 Rename HA integration to generic smart_controller 0.5.0` trên `origin/port/esp32c3`.
+- **Copy sang HA server qua SSH (2026-12-30)**: login `hailee@hailee-homeserver` bằng mật khẩu hỏi qua zenity askpass `~/.local/bin/askpass-ssh.sh` (mật khẩu không in ra/không lưu). HA config nằm ở host path `/home/AppData/big-bear-home-assistant/config` (container Docker `big-bear-home-assistant`, port 8123); trước đó không có `custom_components` và không có config entry `vietphuong_fan`. Đã tar-pipe `smart_controller/` vào `config/custom_components/smart_controller/` (8 file: 4 py/json + strings/translations + frontend JS), `sha256sum` 5 file chính khớp bản local. User `hailee` không thuộc group docker nên restart container cần sudo/UI HA — chưa restart.
+- **Còn mở**: restart HA (Settings → System → Restart hoặc `sudo docker restart big-bear-home-assistant`), thêm tích hợp "Bộ điều khiển thông minh" (`smart_controller`) bằng IP + mật khẩu ESP, thẻ `custom:smart-controller-card`, kiểm tra hold/countdown. Các thứ firmware chưa đổi (AP SSID `VP-Fan-Setup`, `vp_fan_community.bin`, header `X-Fan`, localStorage `vp-fan-theme`) vì cần build/nạp lại firmware nếu muốn đổi.
 
 ---
 
